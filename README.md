@@ -62,6 +62,24 @@ Decision and migration guide for MongoDB projects on Prisma v6, which have no pa
 
 ---
 
+### prisma-postgres-upgrade
+
+Upgrade a PostgreSQL app from Prisma ORM 6 or 7 straight to Prisma 8 in one pass, following the [Prisma ORM 6 or 7 to 8 (PostgreSQL) guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql). To deploy the result on Prisma Compute, use `prisma-compute`.
+
+**Use when:**
+- A PostgreSQL project on Prisma ORM 6 or 7 wants Prisma 8
+- A Prisma ORM 6 or 7 app has to reach Prisma 8 before it can deploy on Prisma Compute
+
+**Topics covered:**
+- Exact versions, and why not `@latest` for apps headed to Compute
+- Reading the existing `schema.prisma` with `prisma7Schema(...)`, `contract emit` and `db sign`
+- Prisma 8 owning migrations in `migrations/app/`
+- The Prisma 8 client, query rewrites and the `@prisma/orm-postgres@8.0.0-rc.20` gotchas, including a database time zone other than UTC
+- Verifying with the repository's own checks, before and after
+- Handing Prisma 8 details to the `prisma-8` skill that ships in `@prisma/orm-postgres` (`npx prisma skills sync`)
+
+---
+
 ### prisma-client-api
 
 Comprehensive Prisma Client API reference.
@@ -117,7 +135,7 @@ Also keeps existing Prisma 6/7 applications on their version, with provider refe
 
 Reuse or provision a Prisma Postgres database, connect it to the application, and verify a query. Hands Prisma ORM configuration to `prisma-orm-setup`, and honors explicit driver, alternative ORM, or database-only choices.
 
-**Use when:** the user needs a database and has none yet ("I need a database"), runs `npx create-db`, or connects Prisma Postgres through v0/Vercel Marketplace, Console, Platform CLI, MCP, `create-db`, or the Management API. Marketplace guidance is a reference in this skill, not a separate skill. In a project that deploys to Vercel, the agent also suggests the [Vercel plugin](https://github.com/vercel/vercel-plugin) (`npx plugins add vercel/vercel-plugin`) and installs it only with the user's OK.
+**Use when:** the user needs a database and has none yet ("I need a database"), is about to deploy, host or share an app that has no hosted database ("deploy my app", "put it online"), runs `npx create-db`, or connects Prisma Postgres through v0/Vercel Marketplace, Console, Platform CLI, MCP, `create-db`, or the Management API. Marketplace guidance is a reference in this skill, not a separate skill. In a project that deploys to Vercel, the agent also suggests the [Vercel plugin](https://github.com/vercel/vercel-plugin) (`npx plugins add vercel/vercel-plugin`) and installs it only with the user's OK.
 
 ---
 
@@ -128,6 +146,7 @@ Deploy and operate apps on Prisma Compute with the Prisma 8 CLI. Every app deplo
 **Use when:**
 - Deploying a new or existing app to Prisma Compute
 - Porting a project from the removed `@prisma/cli app deploy`, `prisma.compute.ts`, or `compute:deploy` flow
+- Deploying an existing Prisma 8 app, or finishing the Console's "Set up Prisma Cloud deploys" pull request
 - Setting up preview stages, deploy on push, or CI deploys
 - Reading service logs, promoting, or rolling back versions
 - Managing environment variables, custom domains, databases, and buckets for a Compute project
@@ -155,6 +174,7 @@ Or install specific skills:
 npx skills add prisma/skills --skill prisma-cli
 npx skills add prisma/skills --skill prisma-upgrade-v7
 npx skills add prisma/skills --skill prisma-mongodb-upgrade
+npx skills add prisma/skills --skill prisma-postgres-upgrade
 npx skills add prisma/skills --skill prisma-client-api
 npx skills add prisma/skills --skill prisma-driver-adapter-implementation
 npx skills add prisma/skills --skill prisma-orm-setup
@@ -203,7 +223,7 @@ The existing `prisma-cli`, `prisma-client-api`, driver adapter, and earlier-vers
 
 The `prisma-compute` skill covers the Composer-based deploy flow of the Prisma 8 CLI. For API details it defers to the version-matched `prisma-platform-core-concepts` and `prisma-composer-core-concepts` skills, which `prisma skills sync` installs from the `prisma` and `@prisma/composer` packages.
 
-If you're upgrading from Prisma 6, use the `prisma-upgrade-v7` skill for migration-specific guidance.
+To move a PostgreSQL app from Prisma 6 or 7 to Prisma 8, use `prisma-postgres-upgrade`. The `prisma-upgrade-v7` skill is for apps moving from Prisma 6 to 7 and staying there.
 
 ## Contributing
 
