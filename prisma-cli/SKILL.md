@@ -235,6 +235,8 @@ Load environment variables explicitly in `prisma.config.ts`, commonly with `dote
 import 'dotenv/config'
 ```
 
+`prisma init` writes the placeholder `DATABASE_URL="postgresql://user:password@localhost:5432/mydb"`. If `DATABASE_URL` still holds it, is unset, or names a server that cannot be reached, follow [No working database](../prisma-orm-setup/SKILL.md#no-working-database) in `prisma-orm-setup` before running `migrate` or `db` commands.
+
 ## Rule Files
 
 See individual rule files for detailed command documentation:
