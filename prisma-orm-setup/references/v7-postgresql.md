@@ -84,6 +84,7 @@ Use a driver adapter for the standard SQL workflow.
 - Check host and port
 - Check firewall settings
 - Ensure database is running
+- If `DATABASE_URL` is unset or still the `prisma init` placeholder (`postgresql://user:password@localhost:5432/mydb`), there is no database yet: follow [No working database](../SKILL.md#no-working-database)
 
 ### "Authentication failed"
 - Check user/password
