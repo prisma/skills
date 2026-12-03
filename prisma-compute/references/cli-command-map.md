@@ -8,7 +8,7 @@ CRITICAL
 
 ## Why It Matters
 
-Agents trained on the earlier Compute CLI reach for `@prisma/cli app deploy`, `build logs`, and `database ...`, which no longer exist. The current CLI also refuses to guess: it needs explicit targets, exact consent tokens for destructive actions, and the Prisma 8 binary.
+Agents trained on the earlier Compute CLI reach for `@prisma/cli app deploy` and `database ...`, which no longer exist. The current CLI also refuses to guess: it needs explicit targets, exact consent tokens for destructive actions, and the Prisma 8 binary.
 
 Verified with `prisma` 8.0.0-rc.21 and `@prisma/cli` 8.0.0-rc.21 (same commands; the `@prisma/cli` binary is named `prisma-cli`).
 
@@ -35,6 +35,7 @@ A Prisma 6 or 7 `prisma` binary has no `auth`, `project`, `service`, `branch`, `
 | `service` | `list`, `create <name> [--region] [--branch]`, `show <service>`, `open <service>`, `logs <service>`, `delete <service>` | `--project`, `--branch` on each |
 | `service version` | `list <service>`, `show <id>`, `promote <id>`, `rollback <service> [--to <id>]`, `start <id>`, `stop <id>`, `delete <id>` | Version ids look like `cpv_...` |
 | `service domain` | `add`, `show`, `wait [--timeout]`, `retry`, `delete`, each `<hostname> --service <service>` | Production branch only |
+| `build` | `list [--state <state>] [--limit <n>]`, `logs [build-id] [--errors] [--tail <n>]` | Newer releases only: check `npx prisma build --help`. Without an id, `logs` reads the project's newest build. Only builds that ran in GitHub Actions have a log |
 | `deploy <entry>` | `--name`, `--stage`, `--report <path>`, `--build-id <id>` | Composer app; does not build |
 | `dev <entry>` | `--name`, `--fresh` | Composer app, local, no credentials |
 | `init` | `--skills <agents>`, `--postinstall/--no-postinstall` | Local only; never edits an existing `prisma.config.ts` |

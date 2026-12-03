@@ -43,7 +43,9 @@ The `/v1/apps` paths (`/v1/apps`, `/v1/apps/{appId}/deployments`, `/promote`, `/
 
 ### Builds
 
-A build record is what a deploy reports about itself: the deploy action and `prisma deploy` both write to it. `GET /v1/builds/{buildId}` returns its `state`, `failingStep`, `errorMessage`, `externalLogUrl` (for example the GitHub Actions run), and `deployedUrl`. There is no build log endpoint; the log lives at `externalLogUrl` or in the terminal that ran the deploy. `prisma deploy --build-id <id>` joins a build record your CI created with `POST /v1/builds`.
+A build record is what a deploy reports about itself: the deploy action and `prisma deploy` both write to it. `GET /v1/builds/{buildId}` returns its `state`, `failingStep`, `errorMessage`, `externalLogUrl` (for example the GitHub Actions run), and `deployedUrl`. `GET /v1/builds?projectId=<id>&state=failed` lists builds, newest first. `prisma deploy --build-id <id>` joins a build record your CI created with `POST /v1/builds`.
+
+`GET /v1/builds/{buildId}/logs` returns the log of a build that ran in GitHub Actions: the job (`name`, `url`, `conclusion`, `steps`), `lines` (the build's lines, without the job's setup and cleanup), `errors` (the `##[error]` lines), and `truncated`. `tail` (1 to 1000) returns only the last lines. A build that did not run in GitHub Actions has no log here; `prisma deploy` printed it in the terminal that ran it. When GitHub limits requests, the endpoint answers 503 with a message that says when to try again.
 
 ### Secrets
 

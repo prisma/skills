@@ -1,10 +1,10 @@
 ---
 name: prisma-compute
-description: Deploy and operate apps on Prisma Compute with the Prisma 8 CLI. Use whenever the user mentions Prisma Compute, deploying or hosting a Prisma app, `prisma deploy`, `prisma dev module.ts`, Prisma Composer apps (`module.ts`, `compute()`, the `composer` section of `prisma.config.ts`), preview stages, deploy on push (`prisma git connect`, `prisma/cloud-deploy-action`), `prisma service` logs, versions, rollback, or custom domains, `project env`, `PRISMA_SERVICE_TOKEN`, regions, 504s, sleeping instances, or `waitUntil`; also when a project still uses the removed `@prisma/cli app deploy`, `prisma.compute.ts`, `defineComputeConfig`, `compute:deploy`, or `build logs` surface.
+description: Deploy and operate apps on Prisma Compute with the Prisma 8 CLI. Use whenever the user mentions Prisma Compute, deploying or hosting a Prisma app, `prisma deploy`, `prisma dev module.ts`, Prisma Composer apps (`module.ts`, `compute()`, the `composer` section of `prisma.config.ts`), preview stages, deploy on push (`prisma git connect`, `prisma/cloud-deploy-action`), `prisma service` logs, versions, rollback, or custom domains, `project env`, `PRISMA_SERVICE_TOKEN`, regions, 504s, sleeping instances, or `waitUntil`; also when a project still uses the removed `@prisma/cli app deploy`, `prisma.compute.ts`, `defineComputeConfig`, or `compute:deploy` surface, or asks why a build or deploy failed.
 license: MIT
 metadata:
   author: prisma
-  version: "2.1.0"
+  version: "2.2.0"
 ---
 
 # Prisma Compute
@@ -39,7 +39,7 @@ The Compute CLI from before Composer is gone. Its commands fail with `CLI.UNKNOW
 | `app rollback --to <id> --yes` | `service version rollback <service> --to <id> --confirm <id>` |
 | `app domain ...` | `service domain ... --service <service>` |
 | `app remove` | Remove the `provision()` from `module.ts` and deploy, or `service delete <service> --confirm <service>` |
-| `build logs <build-id>` | The GitHub Actions run log or the Console; `GET /v1/builds/{buildId}` for state and failing step |
+| `build logs <build-id>` | `npx prisma build logs --errors` when `npx prisma build --help` lists `logs` (newer releases; without an id it reads the project's newest build). Otherwise `GET /v1/builds/{buildId}/logs`, or the GitHub Actions run log |
 | `database ...` | `postgres ...` |
 | `project env remove` | `project env delete` |
 | `auth logout --workspace <id>` | `auth workspace logout <id>` |
@@ -146,7 +146,7 @@ A repository with `prisma.compute.ts` or a `compute:deploy` script was set up fo
 
 ## Avoid
 
-- Do not run `@prisma/cli app ...`, `build logs`, or `database ...`, and do not create `prisma.compute.ts`.
+- Do not run `@prisma/cli app ...` or `database ...`, and do not create `prisma.compute.ts`.
 - Do not run platform commands through a Prisma 6 or 7 `prisma` binary.
 - Do not read the port or connection strings from `process.env` in a Composer service.
 - Do not expect `deploy` to build, to migrate a `rawPostgres()` database, or to copy production data into a stage.
