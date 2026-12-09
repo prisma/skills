@@ -5,11 +5,15 @@ on:
     branches: [main]
     paths:
       - 'prisma-*/**'
+      - '*.md'
+      - 'scripts/check-docs-links.mjs'
       - '.github/workflows/validate-skills.yml'
   pull_request:
     branches: [main]
     paths:
       - 'prisma-*/**'
+      - '*.md'
+      - 'scripts/check-docs-links.mjs'
       - '.github/workflows/validate-skills.yml'
 
 jobs:
@@ -84,3 +88,6 @@ jobs:
             console.log('✅ All skills validated successfully!');
           }
           EOF
+
+      - name: Check prisma.io docs links
+        run: node scripts/check-docs-links.mjs

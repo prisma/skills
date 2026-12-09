@@ -16,7 +16,7 @@ will fight the tooling or bypass its safety rails.
 ## v6: `db push` only
 
 MongoDB on v6 has no Prisma Migrate and no plans to add it — "MongoDB projects do not rely
-on internal schemas" ([no support for Prisma Migrate](https://www.prisma.io/docs/orm/overview/databases/mongodb#no-support-for-prisma-migrate)).
+on internal schemas" ([no support for Prisma Migrate](https://www.prisma.io/docs/orm/v6/overview/databases/mongodb#no-support-for-prisma-migrate)).
 The workflow is `prisma db push` to sync indexes and unique constraints, with no migration
 history on disk.
 
@@ -79,5 +79,5 @@ experiments, mirroring how `db push` was used on v6.
 ## References
 
 - [Prisma ORM 6 to 8 (MongoDB) guide, step 4](https://www.prisma.io/docs/guides/upgrade-prisma-orm/mongodb#4-adopt-the-migration-lifecycle)
-- [v6: no Prisma Migrate for MongoDB](https://www.prisma.io/docs/orm/overview/databases/mongodb#no-support-for-prisma-migrate)
+- [v6: no Prisma Migrate for MongoDB](https://www.prisma.io/docs/orm/v6/overview/databases/mongodb#no-support-for-prisma-migrate)
 - The `prisma-8` skill's `references/migrations.md` — authoritative for the Prisma 8 side

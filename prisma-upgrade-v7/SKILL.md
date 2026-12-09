@@ -250,9 +250,9 @@ npx prisma migrate dev  # if needed
 
 ## Resources
 
-- [Official v7 Upgrade Guide](https://www.prisma.io/docs/orm/more/upgrades/to-v7)
-- [Driver Adapters Documentation](https://www.prisma.io/docs/orm/core-concepts/supported-databases/database-drivers)
-- [Prisma Config Reference](https://www.prisma.io/docs/orm/reference/prisma-config-reference)
+- [Official v7 Upgrade Guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7)
+- [Driver Adapters Documentation](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases/database-drivers)
+- [Prisma Config Reference](https://www.prisma.io/docs/orm/v7/reference/prisma-config-reference)
 
 ## How to Use
 
