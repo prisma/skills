@@ -91,4 +91,4 @@ Always use `provider = "cockroachdb"` to ensure correct type mapping during `db 
 
 ## References
 
-- [Prisma 7 CockroachDB documentation](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases/cockroachdb)
+- [Prisma 7 CockroachDB documentation](https://www.prisma.io/docs/v7/prisma-orm/quickstart/cockroachdb)

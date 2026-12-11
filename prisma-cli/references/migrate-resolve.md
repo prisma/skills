@@ -53,5 +53,5 @@ This tells Prisma "Forget this migration run, let me try applying it again".
 
 ## References
 
-- [Baselining](https://www.prisma.io/docs/guides/database/developing-with-prisma-migrate/baselining)
-- [Troubleshooting](https://www.prisma.io/docs/guides/database/production-troubleshooting)
+- [Baselining](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/baselining)
+- [Troubleshooting](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/patching-and-hotfixing)
