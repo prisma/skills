@@ -33,7 +33,7 @@ npx prisma git connect                      # uses the origin remote
 
 `git connect` fails with `PROJECT.SETUP_REQUIRED` when the directory is not linked. If the Prisma GitHub App does not cover the repository yet, it opens the install page in a browser and waits, so a person has to finish that step; with `--no-interactive` it fails with `CLI.INTERACTION_REQUIRED`. Once the app covers the repository, the command needs no browser.
 
-Since 11 December 2026, `git connect` links with Prisma Builds, like the Console. CLI releases up to 8.0.0-rc.43 still print the older message that tells you to add `.github/workflows/prisma-deploy.yml`; ignore it for a Prisma Builds link. `--json` returns `repositoryConnection.builder` in releases that have the fix (`prisma` for Prisma Builds, `github_actions` for the workflow).
+`git connect` links with Prisma Builds, like the Console, so the repository needs no workflow. `--json` returns `repositoryConnection.builder`: `prisma` for Prisma Builds, `github_actions` for the workflow.
 
 ## Checking a Push
 
