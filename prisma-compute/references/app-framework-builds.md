@@ -1,6 +1,6 @@
 # app-framework-builds
 
-Each framework deploys through a build adapter in its `service.ts` that points at the output your own build produced.
+In a Composer app, each framework deploys through a build adapter in its `service.ts` that points at the output your own build produced. Without Composer, `prisma deploy` runs the framework's own `build` and `start` scripts.
 
 ## Priority
 
@@ -8,7 +8,9 @@ CRITICAL
 
 ## Why It Matters
 
-Neither `prisma deploy` nor the deploy action detects a framework or runs a build. The service declaration names the built output, and a mismatch between it and what the build writes fails at assemble time or at boot. There are no framework keys any more (`--framework nextjs` and similar belonged to the removed CLI).
+A Composer deploy neither detects a framework nor runs your build script. The service declaration names the built output, and a mismatch between it and what the build writes fails at assemble time or at boot. There are no framework keys any more (`--framework nextjs` and similar belonged to the removed CLI).
+
+A framework app that is one server needs no adapter: deploy it without Composer. The deploy runs `build`, starts it with the `start` script, and uploads a Next.js app whose `start` is `next start` as its standalone output. Its server must listen on `PORT`.
 
 ## Adapters
 
