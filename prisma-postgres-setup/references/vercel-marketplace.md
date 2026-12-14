@@ -65,7 +65,8 @@ Report the resource name, the environments it is connected to, the variable the 
 
 - Usage and invoices are on the user's Vercel bill. Changing the plan is the user's decision; do not do it on your own.
 - The user can change plans in Prisma Console (`vercel integration open prisma`) or in the Vercel dashboard: **Integrations → Prisma → Manage → Settings → Change Plan**.
-- Restorable daily backups come with paid plans. On Free, treat the connected database as having no backup.
+- Restorable daily backups come with paid plans; Free has none.
+- Every plan, Free included, has point-in-time recovery into a new database, up to 10 minutes ago: 12 hours back on Free, 24 hours on Starter, 7 days on Pro, 30 days on Business.
 
 ## Common errors
 
