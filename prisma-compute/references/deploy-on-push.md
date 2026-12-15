@@ -1,6 +1,6 @@
 # deploy-on-push
 
-Deploy every pushed branch from the repository's own GitHub Actions with `prisma/cloud-deploy-action`.
+Connect a GitHub repository to a project, and Prisma Builds builds and deploys every push. A workflow running `prisma/cloud-deploy-action` is the alternative for custom build steps.
 
 ## Priority
 
@@ -8,25 +8,51 @@ HIGH
 
 ## Why It Matters
 
-The platform does not build on push. A connected repository without a workflow deploys nothing and reports no error, and a workflow without the connection skips with a green run. Both pieces are required, and a push to the default branch deploys production without any further prompt.
+Once a repository is connected, a push to the default branch deploys production without any further prompt, and every other pushed branch gets a preview. The repository needs no Prisma file, no setup pull request, and no GitHub Actions workflow. Adding the `cloud-deploy-action` workflow to a repository that Prisma Builds deploys makes every push deploy twice.
 
 ## How It Works
 
-1. **The connection.** `prisma git connect` installs the Prisma GitHub App (if needed) and links the repository to the project. It lets workflow runs exchange their GitHub OIDC token for a 30-minute workspace token, and it tears down a preview when its Git branch is deleted.
-2. **The workflow.** `prisma/cloud-deploy-action` runs install, your build command, and `prisma deploy <module>`. The default branch deploys production; any other branch deploys a stage named after it.
+1. **The connection.** Connect the repository to a project in the [Prisma Console](https://console.prisma.io), from the project's import or create page, or run `npx prisma git connect`. Connecting installs the Prisma GitHub App (if needed), links the repository, and starts the first production build from the default branch.
+2. **Prisma Builds.** For every push, Prisma checks out the commit, builds it in a short-lived sandbox, and deploys it the way `npx prisma deploy` would. A repository without a Composer configuration deploys as one service, with its own install, build and start scripts. A repository with a Composer module deploys every service, database and bucket the module declares.
+3. **Branches.** A push to the default branch deploys production. Every other pushed branch gets a preview with its own URL and services, and deleting the branch removes the preview.
 
-The Console can do both at once: importing the repository there opens a pull request that adds the workflow. The CLI only creates the connection.
+If Prisma cannot build the repository as it is, the Console's setup agent opens a pull request that holds only the code fix; merging it starts the production build. That pull request adds no workflow.
+
+## Previews and Databases
+
+- A preview gets its own new database only for databases a Composer module declares. Production data is never copied into it.
+- An app without Composer reads its database from `DATABASE_URL` (or a similar variable), so a preview is only as separate as that variable's preview-scoped value. Set a preview `DATABASE_URL` that points at a non-production database: `npx prisma project env add DATABASE_URL --role preview`.
+- Variables resolve at deploy time, so a changed value applies from the next push.
 
 ## Setup From the CLI
 
 ```bash
-npx prisma project link <app-name>          # deploy does not link the directory
-npx prisma git connect                      # uses the origin remote; needs an interactive terminal
+npx prisma project link <app-name>          # or `project create <app-name>`; deploy does not link the directory
+npx prisma git connect                      # uses the origin remote
 ```
 
-`git connect` opens a browser for the GitHub App install and waits, so a person has to run it. With `--no-interactive` it fails with `CLI.INTERACTION_REQUIRED`; use the Console instead in that case. It fails with `PROJECT.SETUP_REQUIRED` when the directory is not linked.
+`git connect` fails with `PROJECT.SETUP_REQUIRED` when the directory is not linked. If the Prisma GitHub App does not cover the repository yet, it opens the install page in a browser and waits, so a person has to finish that step; with `--no-interactive` it fails with `CLI.INTERACTION_REQUIRED`. Once the app covers the repository, the command needs no browser.
 
-Then commit the workflow:
+`git connect` links with Prisma Builds, like the Console, so the repository needs no workflow. `--json` returns `repositoryConnection.builder`: `prisma` for Prisma Builds, `github_actions` for the workflow.
+
+## Checking a Push
+
+```bash
+npx prisma build list --json                 # newest first: Prisma Builds and workflow runs
+npx prisma build list --state failed
+npx prisma service list --branch <git-branch> --json
+```
+
+- The Console shows each build, its log, and the deployed URL.
+- `npx prisma build logs` reads only GitHub Actions runs. For a Prisma Builds build, read the log in the Console.
+- A failed build of a service without Composer is often a server that does not listen on `PORT`, or a missing `build` or `start` script (`DEPLOY.SERVICE_BUILD_FAILED`, `DEPLOY.SERVICE_NO_START`).
+- Deleting the Git branch removes the preview's services, databases, and buckets. Production and the default branch are never torn down.
+
+## The GitHub Actions Alternative
+
+Use [`prisma/cloud-deploy-action`](https://github.com/prisma/cloud-deploy-action) instead of Prisma Builds when the project needs build steps of its own. Repositories already connected with this workflow keep working. Use one or the other, never both: to move a repository to Prisma Builds, delete `.github/workflows/prisma-deploy.yml`.
+
+The workflow uses the same repository connection: a run exchanges its GitHub OIDC token for a 30-minute workspace token, so it needs no stored secret.
 
 ```yaml
 # .github/workflows/prisma-deploy.yml
@@ -62,40 +88,40 @@ jobs:
 - Bun 1.3.10 or newer must be on the runner `PATH`; `oven-sh/setup-bun@v2` provides it.
 - GitHub reads the workflow from the pushed commit, so a branch created before the file existed deploys nothing until it contains the file.
 
-## Action Inputs and Outputs
-
-Inputs (from `action.yml` in v1.9.0):
+Inputs (from `action.yml` in v1.13.0):
 
 | Input | Default | Notes |
 |-------|---------|-------|
-| `build-command` | `npm run build` | Run verbatim; `none` skips the build |
-| `install-command` | auto | `npm ci` or `bun install --frozen-lockfile` from the lockfile; pnpm and yarn need an explicit value |
-| `module` | `module.ts` | The Composer entry |
-| `stage` | derived | Empty: default branch is production, other branches become a stage of the same name |
+| `build-command` | `npm run build` | Composer mode: run verbatim; `none` skips the build. Not used in single-app mode, where the Prisma CLI builds the service |
+| `install-command` | auto | `npm ci` or `bun install --frozen-lockfile` from the lockfile; a Composer module with pnpm or Yarn must set it |
+| `module` | auto | The Composer entry. Empty uses `module.ts` when it exists, else an app in the `composer` section of `prisma.config.ts`; a repository with neither deploys in single-app mode |
+| `name` | auto | Single-app mode only: the name to deploy under, else `name` in `package.json`, else the folder name |
+| `environment` | derived | Empty: the default branch is production, other branches become an environment of the same name. `stage` is its deprecated older name |
 | `working-directory` | `.` | For monorepos |
-| `prisma-version` | `8.0.0-rc.9` | Used only when the repository has no `prisma` dev dependency; otherwise the installed version deploys |
-| `mode` | `deploy` | `destroy` does not work against the current CLI |
+| `prisma-version` | empty | Used only when the repository has no `prisma` dev dependency; otherwise the installed version deploys |
+| `mode` | `deploy` | `destroy` was not verified against the current CLI; try it on a throwaway environment first |
 
 Outputs: `outcome` (`succeeded`, `failed`, `skipped-no-credential`), `url` (root service), `urls` (JSON map of service address to URL), `build-id`, `report-path`. Repositories that are not connected can pass `PRISMA_SERVICE_TOKEN` from a secret in the step's `env`; an explicit token wins over OIDC.
 
-## Checking a Push
+When a workflow run fails:
 
-- Watch the run in the repository's Actions tab. The job summary lists each service URL and, on failure, the cause.
 - `outcome: skipped-no-credential` means the repository is not connected, `id-token: write` is missing, or the run came from a fork.
-- `CLI.UNKNOWN_COMMAND` in the deploy step means an action release up to v1.5.0, which called the removed `prisma composer` commands. Use `@v1` (v1.9.0 or later).
-- From a terminal: `npx prisma service list --branch <git-branch> --json`.
-- Deleting the Git branch removes the preview's services, databases, and buckets. Production and the default branch are never torn down.
+- `CLI.UNKNOWN_COMMAND` in the deploy step means an action release up to v1.5.0, which called the removed `prisma composer` commands. Use `@v1`.
+- `npx prisma build logs --errors` prints the error lines of the newest run.
 
 ## Bad
 
-Running `npx prisma git connect`, pushing, and reporting the app as deployed. The connection alone builds and deploys nothing.
+Adding `.github/workflows/prisma-deploy.yml` to a repository that was connected in the Console. Prisma Builds and the workflow each deploy every push.
+
+Scaffolding `module.ts` and `service.ts` in a single-service app only so that pushes deploy. Prisma Builds deploys the repository without them.
 
 ## Good
 
-Connect, commit `.github/workflows/prisma-deploy.yml`, push a non-default branch first, confirm the run's `url` responds, and only then merge to the default branch with the user's go-ahead.
+Make the server listen on `PORT`, ask the user to connect the repository in the Console, push a non-default branch first, confirm its preview URL with `npx prisma service list --branch <git-branch>`, and only then merge to the default branch with the user's go-ahead.
 
 ## References
 
 - [Deploy on push](https://www.prisma.io/docs/compute/deploy-on-push)
 - [GitHub integration](https://www.prisma.io/docs/compute/github)
+- [`git` command](https://www.prisma.io/docs/cli/git)
 - [prisma/cloud-deploy-action](https://github.com/prisma/cloud-deploy-action)

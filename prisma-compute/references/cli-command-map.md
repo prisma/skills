@@ -8,18 +8,18 @@ CRITICAL
 
 ## Why It Matters
 
-Agents trained on the earlier Compute CLI reach for `@prisma/cli app deploy`, `build logs`, and `database ...`, which no longer exist. The current CLI also refuses to guess: it needs explicit targets, exact consent tokens for destructive actions, and the Prisma 8 binary.
+Agents trained on the earlier Compute CLI reach for `@prisma/cli app deploy` and `database ...`, which no longer exist, and for `deploy module.ts --stage`, which the current CLI rejects. The current CLI also refuses to guess: it needs explicit targets, exact consent tokens for destructive actions, and the Prisma 8 binary.
 
-Verified with `prisma` 8.0.0-rc.21 and `@prisma/cli` 8.0.0-rc.21 (same commands; the `@prisma/cli` binary is named `prisma-cli`).
+Verified with `prisma` 8.0.0-rc.43 and `@prisma/cli` 8.0.0-rc.43 (same commands; the `@prisma/cli` binary is named `prisma-cli`).
 
 ## Which Binary Runs
 
 | Situation | Run |
 |-----------|-----|
-| Composer app with `prisma` 8.x in `devDependencies` | `npx prisma <command>` (or `bunx prisma`, `pnpm exec prisma`) |
+| Project with `prisma` 8.x in `devDependencies` | `npx prisma <command>` (or `bunx prisma`, `pnpm exec prisma`) |
 | No local `prisma`, or a Prisma 6/7 project | `npx @prisma/cli@latest <command>` |
 
-A Prisma 6 or 7 `prisma` binary has no `auth`, `project`, `service`, `branch`, `git`, or `deploy` commands. In Prisma 7, `dev` starts a local Prisma Postgres server and `postgres` only links an existing database. `npx prisma --version` prints the version; in a non-terminal it prints a JSON envelope with `result.version`.
+A Prisma 6 or 7 `prisma` binary has no `auth`, `project`, `service`, `branch`, `build`, `git`, or `deploy` commands. In Prisma 7, `dev` starts a local Prisma Postgres server and `postgres` only links an existing database. `npx prisma --version` prints the version; in a non-terminal it prints a JSON envelope with `result.version`.
 
 ## Commands
 
@@ -31,17 +31,19 @@ A Prisma 6 or 7 `prisma` binary has no `auth`, `project`, `service`, `branch`, `
 | `postgres` | `list`, `show`, `create <name> [--region] [--branch]`, `usage`, `delete`, `backup list\|restore`, `connection list\|create\|rotate\|delete` | Connection URLs print once |
 | `bucket` | `list`, `create [--name] [--branch]`, `delete <bucket-id>`, `key list\|create\|delete` | Keys print once |
 | `branch` | `list` | No create or delete |
-| `git` | `connect [git-url]`, `disconnect` | `connect` needs an interactive terminal |
-| `service` | `list`, `create <name> [--region] [--branch]`, `show <service>`, `open <service>`, `logs <service>`, `delete <service>` | `--project`, `--branch` on each |
+| `build` | `list [--state] [--limit]`, `logs [build] [--tail] [--errors]` | `list` shows Prisma Builds and workflow runs; `logs` reads only GitHub Actions runs |
+| `git` | `connect [git-url]`, `disconnect` | `connect` links with Prisma Builds. It needs a browser only while the Prisma GitHub App does not cover the repository |
+| `service` | `list`, `create <name> [--region] [--branch]`, `show [service]`, `open [service]`, `logs [service]`, `delete [service]` | `--project`, `--branch` on each. A service is an id, a name, or an address such as `@shop.api` or `@pr-42:shop.api` |
 | `service version` | `list <service>`, `show <id>`, `promote <id>`, `rollback <service> [--to <id>]`, `start <id>`, `stop <id>`, `delete <id>` | Version ids look like `cpv_...` |
 | `service domain` | `add`, `show`, `wait [--timeout]`, `retry`, `delete`, each `<hostname> --service <service>` | Production branch only |
-| `deploy <entry>` | `--name`, `--stage`, `--report <path>`, `--build-id <id>` | Composer app; does not build |
-| `dev <entry>` | `--name`, `--fresh` | Composer app, local, no credentials |
+| `deploy` | `--entry <path>`, `--name`, `--environment <name>`, `--report <path>`, `--build-id <id>` | No Composer config: deploys one service and runs install and build. Composer app: deploys the module named by `entry` or `--entry`, and does not run your build script |
+| `deploy list` | `--entry`, `--name`, `--environment` | What the last deploy of a Composer app recorded, with platform ids and URLs |
+| `dev` | `--entry <path>`, `--name`, `--environment`, `--fresh`, `--detach` | Composer app only, local, no credentials. `dev url <address>`, `dev stop` |
 | `init` | `--skills <agents>`, `--postinstall/--no-postinstall` | Local only; never edits an existing `prisma.config.ts` |
 | `skills` | `sync [--disable\|--enable]`, `list` | Copies package-shipped skills |
 | `feedback <message>` | `--email <address>` | Anonymous unless `--email` |
 
-`contract`, `db`, `migration`, `orm`, `lsp`, and `telemetry` belong to Prisma ORM and the CLI itself; they are outside this skill. There is no `destroy`, `log`, `app`, `build`, `database`, `agent`, or `compute` command.
+`contract`, `db`, `migration`, `orm`, `lsp`, and `telemetry` belong to Prisma ORM and the CLI itself; they are outside this skill. There is no `destroy`, `log`, `app`, `database`, `agent`, or `compute` command. A positional entry (`deploy module.ts`) fails with `CLI.INVALID_ARGUMENTS`, and `--stage` with `CLI.COMMAND_MOVED`.
 
 ## Global Flags
 
@@ -70,6 +72,7 @@ On success, `envelope.ok` is `true` and `envelope.result` holds the data. On fai
 |------|---------|
 | `CLI.UNKNOWN_COMMAND` | The command does not exist in this CLI version |
 | `CLI.INVALID_ARGUMENTS` | Unknown flag or bad argument |
+| `CLI.COMMAND_MOVED` | A renamed command or flag, such as `--stage`; `nextActions` names the replacement |
 | `CLI.CONSENT_REQUIRED` | A destructive action needs `--confirm <token>` |
 | `CLI.INTERACTION_REQUIRED` | The command needs an interactive terminal (`git connect`, `auth login`) |
 | `CLI.CREDENTIALS_REQUIRED` | No stored session and no `PRISMA_SERVICE_TOKEN` |
@@ -77,14 +80,16 @@ On success, `envelope.ok` is `true` and `envelope.result` holds the data. On fai
 | `SERVICE.TARGET_REQUIRED` | The service argument is missing |
 | `SERVICE.NO_PREVIOUS_VERSION` | `rollback` without `--to` found nothing to roll back to |
 | `CLI.CONFIG_UNREADABLE` | `prisma.config.ts` failed to evaluate (often an `effect` version conflict) |
+| `DEPLOY.SERVICE_INSTALL_FAILED`, `DEPLOY.SERVICE_BUILD_FAILED` | A deploy without Composer ran the install or build command and it failed; `meta.output` holds the end of its output |
+| `DEPLOY.SERVICE_NO_START` | A deploy without Composer found no way to start the service |
 
-`deploy --json` also emits step events and ends with `envelope.result.summary.nodes[].entities[]`, where each entity has `kind` (`compute-service`, `postgres-database`), `id`, and, for services, `url`.
+`deploy --json` of a Composer app also emits step events and ends with `envelope.result.summary.nodes[].entities[]`, where each entity has `kind` (`compute-service`, `postgres-database`), `id`, and, for services, `url`.
 
 ## Targeting
 
 - **Project:** `--project <id-or-name>`, else the `.prisma/local.json` link, else `PROJECT.SETUP_REQUIRED`. Only `project create` and `project link` write the link; `deploy` does not.
 - **Branch:** `--branch <git-name>`. Without it, commands target the project's default branch, which is production. The current Git branch is not consulted.
-- **Service:** the first positional argument. There is no picker and no environment fallback.
+- **Service:** the first positional argument: an id, a name, or an address (`@shop.api` for production, `@pr-42:shop.api` for the environment `pr-42`). There is no `PRISMA_SERVICE_ID` fallback.
 - **Version:** version ids are globally unique, so `service version show|promote|start|stop|delete <id>` need no other scope.
 
 Environment variables the CLI reads for the Platform: `PRISMA_SERVICE_TOKEN` (overrides stored sessions; a set-but-empty value is an error), `PRISMA_WORKSPACE_ID` (the workspace for a service token), `PRISMA_REGION` (region for a project the first deploy creates), and `PRISMA_COMPOSER_REPORT_FILE` (same as `--report`). `PRISMA_SKILLS_CHECK=0` silences the out-of-date skills notice. It does not read `PRISMA_PROJECT_ID`, `PRISMA_APP_ID`, or `PRISMA_SERVICE_ID`.
@@ -125,8 +130,7 @@ npx prisma service delete api --yes
 ## Good
 
 ```bash
-npm run build
-npx prisma deploy module.ts --stage feat-search --json
+npx prisma deploy --environment feat-search --json
 npx prisma service delete api --branch feat-search --confirm api --json
 ```
 

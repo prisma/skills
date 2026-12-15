@@ -1,6 +1,6 @@
 # ops-services-and-config
 
-Inspect and operate what a deploy created: services, versions, logs, domains, environment variables, databases, and buckets.
+Inspect and operate what a deploy created: services, versions, logs, builds, domains, environment variables, databases, and buckets.
 
 ## Priority
 
@@ -34,7 +34,20 @@ npx prisma service logs api --branch feat-search
 npx prisma service logs api --version-id cpv_123 --from-start
 ```
 
-Logs default to the live version. Use `--version-id` for a failed or stopped version. `SERVICE.LOGS_FAILED` carries the API status; `SERVICE.LOGS_INCOMPLETE` means the page ended early, so rerun. Build output is not here: read the GitHub Actions run, the terminal that ran `deploy`, the `--report` file, or the Console.
+Logs default to the live version. Use `--version-id` for a failed or stopped version. `SERVICE.LOGS_FAILED` carries the API status; `SERVICE.LOGS_INCOMPLETE` means the page ended early, so rerun. Build output is not here; see Builds.
+
+## Builds
+
+A build is one run that built and deployed the app: a Prisma Builds build of a push, a GitHub Actions run of the deploy workflow, or a `prisma deploy` from a machine.
+
+```bash
+npx prisma build list --json
+npx prisma build list --state failed --limit 5
+npx prisma build logs --errors
+npx prisma build logs bld_123 --tail 200
+```
+
+`build logs` reads only GitHub Actions runs. A Prisma Builds build's log is in the Console, and a `prisma deploy` printed its log in the terminal that ran it (and the `--report` file).
 
 ## Versions, Promote, Rollback
 
@@ -91,7 +104,7 @@ npx prisma project env delete STRIPE_KEY --role preview
 
 ## Databases and Buckets
 
-A Composer app gets its databases and buckets from its module. These commands inspect them or create standalone ones.
+A Composer app gets its databases and buckets from its module. A service deployed without Composer reads its database from an env var such as `DATABASE_URL`. These commands inspect databases and buckets or create standalone ones.
 
 ```bash
 npx prisma postgres list --json
@@ -113,7 +126,7 @@ npx prisma bucket key create bkt_123 --role read
 npx prisma branch list --json
 ```
 
-`branch` only lists. Branches are created by a stage deploy, a pushed Git branch, or `service create --branch`, and removed by deleting the Git branch of a connected repository or by the control API's `destroy`.
+`branch` only lists. Branches are created by a deploy with `--environment`, a pushed Git branch, or `service create --branch`, and removed by deleting the Git branch of a connected repository or by the control API's `destroy`.
 
 ## Workspaces
 

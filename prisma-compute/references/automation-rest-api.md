@@ -8,14 +8,14 @@ MEDIUM
 
 ## Why It Matters
 
-Deploys now go through Composer, so low-level deploy clients from the earlier flow create resources that no `module.ts` declares. Use the CLI or the control API to deploy, and the REST API to read state, stream logs, and integrate with other tools.
+Low-level deploy clients from the earlier flow create resources outside the deploy state the CLI keeps. Use the CLI, Prisma Builds, or the control API to deploy, and the REST API to read state, stream logs, and integrate with other tools.
 
 ## Choose the Surface
 
 | Goal | Use |
 |------|-----|
-| Deploy or tear down an app | `prisma deploy`, or `deploy`/`destroy` from `@prisma/composer/control` |
-| Deploy from GitHub | `prisma/cloud-deploy-action` ([`deploy-on-push.md`](deploy-on-push.md)) |
+| Deploy or tear down an app | `prisma deploy`, or `deploy`/`destroy` from `@prisma/composer/control` for a Composer app |
+| Deploy from GitHub | Connect the repository (Prisma Builds), or `prisma/cloud-deploy-action` for custom build steps ([`deploy-on-push.md`](deploy-on-push.md)) |
 | Read services, versions, builds, logs from your own tool | REST API |
 | A coding agent with its own credential and approval policy | [Agent enrollment](https://www.prisma.io/docs/prisma-compute/agent-enrollment) (REST API) |
 
@@ -43,7 +43,7 @@ The `/v1/apps` paths (`/v1/apps`, `/v1/apps/{appId}/deployments`, `/promote`, `/
 
 ### Builds
 
-A build record is what a deploy reports about itself: the deploy action and `prisma deploy` both write to it. `GET /v1/builds/{buildId}` returns its `state`, `failingStep`, `errorMessage`, `externalLogUrl` (for example the GitHub Actions run), and `deployedUrl`. There is no build log endpoint; the log lives at `externalLogUrl` or in the terminal that ran the deploy. `prisma deploy --build-id <id>` joins a build record your CI created with `POST /v1/builds`.
+A build record is what a deploy reports about itself: Prisma Builds, the deploy action, and `prisma deploy` all write to it, and `prisma build list` lists them. `GET /v1/builds/{buildId}` returns its `state`, `failingStep`, `errorMessage`, `externalLogUrl` (for example the GitHub Actions run), and `deployedUrl`. There is no build log endpoint; the log lives at `externalLogUrl` or in the terminal that ran the deploy. `prisma deploy --build-id <id>` joins a build record your CI created with `POST /v1/builds`.
 
 ### Secrets
 
@@ -58,14 +58,14 @@ import { deploy } from "@prisma/composer/control";
 import prismaConfig from "./prisma.config.ts";
 
 const result = await deploy({
-  entry: "module.ts",
   config: { value: prismaConfig.composer, file: "prisma.config.ts" },
-  stage: "pr-42",
+  environment: "pr-42",
 });
 if (!result.ok) throw new Error(`${result.failure.code}: ${result.failure.message}`);
 ```
 
-- Operations: `deploy`, `destroy`, `dev`, `log`. `config` is required in 0.28.0.
+- Operations: `deploy`, `destroy`, `dev`, `log`. `config` is required. This shape follows the [`deploy` docs](https://www.prisma.io/docs/cli/deploy) for current releases; 0.28.0 took `entry` and `stage` instead of `environment`.
+- The control API deploys Composer apps only; a single service without Composer deploys with `prisma deploy`.
 - `deploy` and `destroy` read only `PRISMA_SERVICE_TOKEN` and `PRISMA_WORKSPACE_ID`, never the `auth login` session. Without them they fail with `environment variable PRISMA_WORKSPACE_ID is required`.
 - `log` tails a locally running `prisma dev` app; it is not a platform log reader.
 - The engine's own output still streams to stdio.
@@ -90,7 +90,7 @@ This creates an app outside any Composer declaration, through deprecated endpoin
 
 ## Good
 
-Deploy with `prisma deploy module.ts` or the control API, and read the result back with `GET /v1/services?projectId=...` and `GET /v1/deployments/{deploymentId}/logs`.
+Deploy with `prisma deploy` or the control API, and read the result back with `GET /v1/services?projectId=...` and `GET /v1/deployments/{deploymentId}/logs`.
 
 ## References
 
