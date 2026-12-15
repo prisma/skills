@@ -24,7 +24,7 @@ npx create-prisma@latest --help
 | `--template` | `minimal`, `hono`, `elysia`, `nest`, `next`, `turborepo`, `svelte`, `astro`, `nuxt`, `tanstack-start` |
 | `--provider` | `postgres` or `mongo` |
 | `--authoring` | `psl` or `typescript` for the data contract |
-| `--package-manager` | `npm`, `pnpm`, `yarn`, `bun`, `deno` |
+| `--package-manager` | `npm`, `pnpm`, `yarn`, `bun` |
 | `--deploy` | Build and deploy after scaffolding |
 | `--workspace` | Workspace id or name to deploy into |
 | `--skills` | Agents to install package skills for (`claude,cursor,agents,devin`), or `none` |
@@ -39,7 +39,6 @@ When to deploy:
 | `--json` without `--no-deploy` | Yes |
 | `--yes` without `--deploy` or `--json` | No |
 | Interactive | Asks |
-| `--package-manager deno` | Never; no Composer files are generated |
 
 For an unattended scaffold with no deploy, pass both:
 
