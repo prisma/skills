@@ -24,7 +24,7 @@ vercel integration add prisma/prisma-postgres --name <resource-name>
 - In a non-interactive shell, pass the `region` metadata (`-m region=<value>`, values from `--help`) and `--plan`. The plan IDs are `free`, `starter`, `pro` and `business`. Use `free` unless the user chose a paid plan: a paid plan bills the user's Vercel account, so ask first.
 - If Prisma is not yet installed on the team, the CLI asks the user to accept the integration's terms in the browser and waits. An agent cannot complete this step. Ask the user to accept, then let the command continue.
 - By default the command connects the resource to the linked project's `production`, `preview` and `development` environments, then runs `vercel env pull`, which writes `.env.local`.
-- One resource on all three environments means local development, previews and production share one database. Tell the user. If they want separate data, provision one resource per environment with `-e <environment>`, and connect only one Prisma resource to each environment.
+- One resource on all three environments means local development, previews and production share one database. Tell the user. If they want separate data, provision one resource per environment with `-e <environment>`, and connect only one Prisma resource to each environment. For a separate database per preview branch, use [preview databases](#preview-databases).
 
 In v0, use the host's native integration flow instead. It may appear as an integration request tool; discover what the host exposes instead of assuming a fixed tool name, then wait for the connection and its environment variables.
 
@@ -60,6 +60,16 @@ Connecting a resource sets these variables on each connected environment:
 - The local query and the deployed query both succeed.
 
 Report the resource name, the environments it is connected to, the variable the application reads, and the query result, without secrets. If a step was blocked or not tested, say so.
+
+## Preview databases
+
+Off by default. The user turns it on per Vercel project with **Create Preview Database** on the project's connection to the Prisma Postgres resource in Vercel.
+
+- Each Git branch that Vercel deploys as a preview gets its own new, empty Prisma Postgres database. Later preview deployments of the branch reuse it. The integration sets that deployment's connection string; do not add preview variables by hand.
+- The database starts empty, with no production data, so the preview build applies the committed migrations. Vercel runs one build command for production and previews, so gate the step on preview builds: `if [ "$VERCEL_ENV" = "preview" ]; then prisma db migrate; fi && next build` (Prisma ORM 7: `prisma migrate deploy`). Production migrations stay outside Vercel's build.
+- Production is untouched.
+- A preview database is deleted with its data when the last preview deployment of its branch is deleted, or after 7 days without a deployment, and when the Vercel resource is deleted.
+- Available on every plan, Free included, at normal usage pricing. Each preview database counts toward the plan's database limit (50 on Free).
 
 ## Plans, billing and backups
 
