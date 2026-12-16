@@ -120,6 +120,8 @@ npx prisma bucket key create bkt_123 --role read
 
 `postgres create`, `postgres connection create`, `postgres connection rotate`, and `bucket key create` print credentials exactly once. Store them in the intended secret store immediately and never echo them back. Deleting a database, restoring a backup, or deleting a bucket destroys data; do it only when the user asks, with the exact id as `--confirm`.
 
+To recover data, prefer point-in-time recovery: every plan, Free included, can restore a database as it was at a chosen time (up to about 10 minutes ago; 12 hours back on Free, 24 hours on Starter, 7 days on Pro, 30 days on Business) into a new database, leaving the original untouched. `postgres backup restore` overwrites in place, and an empty `backup list` does not mean the data is gone. Start a point-in-time restore from the database's **Point in time** page in Console, or with `POST /v1/databases` (a `projectId`, a new `name` and `source: { type: "pitr", databaseId, targetTime }`); see [Point-in-time recovery](https://www.prisma.io/docs/postgres/database/point-in-time-recovery).
+
 ## Branches
 
 ```bash
