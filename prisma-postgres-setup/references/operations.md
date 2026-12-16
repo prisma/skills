@@ -8,6 +8,16 @@ Use [Prisma Console](https://console.prisma.io) to inspect the selected project 
 
 For usage, backups, connections, or restoration, inspect current Platform CLI help or the [Management API schema](https://api.prisma.io/v1/doc). Resolve resource IDs before acting. Database deletion, restoration, and credential revocation are separate actions requiring the user's authorization; they are not routine setup steps.
 
+## Recovering data
+
+Every plan, Free included, has point-in-time recovery: restore a database as it was at a chosen time, up to about 10 minutes ago, reaching back 12 hours on Free, 24 hours on Starter, 7 days on Pro and 30 days on Business. It always creates a new database and leaves the original untouched, so it is the first choice after deleted rows or a bad migration.
+
+- Read the restorable window with `GET /v1/databases/{databaseId}/backups/pitr`. The window opens after the database's first backup completes.
+- Restore with `POST /v1/databases` (a `projectId`, a new `name` and `source: { type: "pitr", databaseId, targetTime }`), or from the database's **Point in time** page in Console. Then point the application at the new database's connection string.
+- Daily backups (`backup list` / `backup restore`) come with paid plans and overwrite the database in place. An empty backup list does not mean the data cannot be recovered; check the point-in-time window first.
+
+See [Point-in-time recovery](https://www.prisma.io/docs/postgres/database/point-in-time-recovery).
+
 ## Management API SDK
 
 Use `@prisma/management-api-sdk` for a typed API integration. Its installed types define current routes and request/response shapes independently of ORM versions.
