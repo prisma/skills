@@ -40,11 +40,12 @@ Connecting a resource sets these variables on each connected environment:
 | `PRISMA_DATABASE_URL` | The same value on resources created now. On older resources it can be a `prisma+postgres://accelerate.prisma-data.net/...` URL | Do not use in new code; use `DATABASE_URL`          |
 
 - With `--prefix`, each name gets the prefix as-is (`--prefix DB2_` gives `DB2_DATABASE_URL` and `DB2_DATABASE_URL_POOLED`). Read the prefixed names.
-- Never print the values. `vercel env ls` can show the start of a value, so check a name with `vercel env ls <environment> | grep -qw <NAME>`.
-- Direct connections (`db.prisma.io`) are capped low: 10 on Free and Starter, 5 of them reserved for the platform. Vercel Functions scale out, so the application reads the pooled string with the direct one as fallback: `process.env.DATABASE_URL_POOLED ?? process.env.DATABASE_URL`. Migrations, Prisma Studio and other Prisma CLI commands keep `DATABASE_URL`.
+- Never print or save the listing. Parse `vercel env ls <environment> --format json` locally. Stop if the command fails or you can't read the `envs` array. Match the exact key and target in `envs`. An entry with a `gitBranch` value applies only to that branch. If no entry matches the pooled key for the whole environment, check branch overrides and follow the missing URL guidance below.
+- Direct connections (`db.prisma.io`) count toward the database's [connection limits](https://www.prisma.io/docs/postgres/database/connection-pooling#connection-limits). Vercel Functions scale out, so the application reads the pooled string with the direct one as fallback: `process.env.DATABASE_URL_POOLED ?? process.env.DATABASE_URL`. Migrations, Prisma Studio and other Prisma CLI commands keep `DATABASE_URL`.
 - Keep the application on `DATABASE_URL` instead when it uses the Prisma Postgres serverless driver (`@prisma/ppg`, `@prisma/adapter-ppg`), which takes the direct string, depends on session state (`LISTEN`/`NOTIFY`, temporary tables, session-level `SET`, advisory locks), or runs queries longer than 10 minutes, which the pooler stops.
-- If `DATABASE_URL_POOLED` is missing, the resource predates 2026-10-29. The fallback keeps the app working; tell the user that production traffic should use the pooled string. Prisma Console shows it for the database (`vercel integration open prisma` signs the user in). With the user's agreement, add it with `vercel env add DATABASE_URL_POOLED <environment>` for each connected environment. Never overwrite the integration's other variables.
-- If `.env.local` has `DATABASE_URL_POOLED` but the Development environment doesn't (`vercel env ls development | grep -qw DATABASE_URL_POOLED` fails), `vercel env pull` kept an old local value. Ask the user before using it.
+- If the app uses pooling and preview databases are off, check branch-specific `DATABASE_URL` and `DATABASE_URL_POOLED` overrides before recommending a shared Preview URL. A branch with only a direct URL inherits the shared pooled URL, which the app uses first. If that would switch databases, ask the user to set a matching pooled URL for the branch first. Stop if the app and migration targets differ or you can't verify them.
+- A resource created before 2026-10-29 may be missing `DATABASE_URL_POOLED`. The fallback keeps the app working. For applications that use pooling, recommend the pooled string before production traffic. Prisma Console shows it for the database (`vercel integration open prisma` signs the user in). With the user's agreement, add it with `vercel env add DATABASE_URL_POOLED <environment>` only to environments that use this database. Skip Preview when using [preview databases](#preview-databases). Never overwrite the integration's variables.
+- After `vercel env pull`, compare the keys in `.env.local` with the Development listing. If `DATABASE_URL` or `DATABASE_URL_POOLED` appears only in the file, the pull kept an old local value. Check for shell overrides without displaying values. Ask the user before using a local override or unsetting it.
 
 ## 4. First successful request
 
@@ -56,20 +57,22 @@ Connecting a resource sets these variables on each connected environment:
 ## 5. Validate and report
 
 - `vercel integration list` shows the resource, its status and the connected project.
-- `vercel env ls production | grep -qw DATABASE_URL_POOLED` succeeds (`DATABASE_URL` on resources created before 2026-10-29).
+- Check the exact keys and scopes as in section 3 for the connected environments. Use the integration's preview settings for per-branch databases. Older resources can lack `DATABASE_URL_POOLED`.
 - The local query and the deployed query both succeed.
 
 Report the resource name, the environments it is connected to, the variable the application reads, and the query result, without secrets. If a step was blocked or not tested, say so.
 
 ## Preview databases
 
-Off by default. The user turns it on per Vercel project with **Create Preview Database** on the project's connection to the Prisma Postgres resource in Vercel.
+[Preview databases](https://www.prisma.io/docs/guides/postgres/vercel#preview-databases) are off by default. Have the user select **Create Preview Database** on the project's connection to the Prisma Postgres resource in Vercel. The first preview of each Git branch gets a new, empty database with no production data. Later previews of that branch reuse it.
 
-- Each Git branch that Vercel deploys as a preview gets its own new, empty Prisma Postgres database. Later preview deployments of the branch reuse it. The integration sets that deployment's connection string; do not add preview variables by hand.
-- The database starts empty, with no production data, so the preview build applies the committed migrations. Vercel runs one build command for production and previews, so gate the step on preview builds: `if [ "$VERCEL_ENV" = "preview" ]; then prisma db migrate; fi && next build` (Prisma ORM 7: `prisma migrate deploy`). Production migrations stay outside Vercel's build.
-- Production is untouched.
-- A preview database is deleted with its data when the last preview deployment of its branch is deleted, or after 7 days without a deployment, and when the Vercel resource is deleted.
-- Available on every plan, Free included, at normal usage pricing. Each preview database counts toward the plan's database limit (50 on Free).
+- The integration sets the URLs. Don't add preview database variables by hand. Ask the user to remove any manually added Preview `DATABASE_URL_POOLED` and any branch-specific Preview overrides that point to production. Check other overrides with the user before changing them. Leave integration-managed values alone.
+- Before adding migrations, confirm that both the app and migrations use the branch database. In Vercel, find the project's Prisma resource connection. Trace the variable names in both configurations to that connection, including any prefix. Check their scopes and branch overrides under **Environment Variables** without displaying their values. Stop if either target is unclear. A preview build could migrate a shared production database.
+- After changing Preview variables, ask the user to redeploy each affected branch and verify the replacement. Older deployments keep their old values. Ask the user to retire older previews that should no longer reach production. Keep the replacement in place when you remove old deployments.
+- Check that **Automatically expose System Environment Variables** is on so the build receives `VERCEL_ENV`.
+- For Next.js, run committed migrations only on preview builds with `if [ "$VERCEL_ENV" = "preview" ]; then prisma db migrate; fi && next build`. For Prisma ORM 7, replace `prisma db migrate` with `prisma migrate deploy`. Keep production migrations outside the Vercel build. A failed build doesn't roll back migrations already applied to the branch database.
+- Custom environments can also set `VERCEL_ENV` to `preview`. Use `[ "$VERCEL_ENV" = "preview" ] && [ "$VERCEL_TARGET_ENV" = "preview" ]` as the build condition so only standard previews run migrations.
+- The integration deletes the preview database and its data when you delete the only remaining preview deployment for that branch, delete the resource, or go 7 days without deploying the branch. Normal usage pricing and workspace database limits apply on every plan, including Free (50 databases).
 
 ## Plans, billing and backups
 
@@ -86,7 +89,7 @@ Off by default. The user turns it on per Vercel project with **Create Preview Da
 | Connecting fails with an error that names an existing variable, project and environments | The project already has a variable such as `DATABASE_URL`                   | Ask the user. Remove the stale variable with `vercel env rm <name> <environment>`, or connect with `--prefix` and read the prefixed name.                                                |
 | A Prisma CLI command reports `DATABASE_URL` missing, but the app runs                    | The command does not load `.env.local`                                      | Run it as `vercel env run -- <command>`, or load the intended file for that command. Do not provision another database.                                                                  |
 | `PRISMA_DATABASE_URL` starts with `prisma+postgres://accelerate.prisma-data.net`         | An older resource still carries an Accelerate URL in that variable          | Read `DATABASE_URL`, which holds a standard `postgres://` string.                                                                                                                        |
-| Works locally; the deployment has no `DATABASE_URL` or old credentials                   | The deployment predates the connection or a secret rotation                 | Check the name with `vercel env ls <environment> \| grep -qw DATABASE_URL` and that the resource is connected to that environment, then redeploy.                                        |
+| Works locally; the deployment has no `DATABASE_URL` or old credentials                   | The deployment predates the connection or a secret rotation                 | Check the key and scope as in section 3 and confirm that the resource is connected to that environment, then redeploy.                                                                   |
 | "Too many connections" or connection-limit errors under load                             | Application traffic on the direct endpoint, or a client created per request | Create the database client once, outside the request handler. Read `DATABASE_URL_POOLED` for application traffic (section 3).                                                            |
 | Data is gone after a schema diff or reset                                                | A shadow database or reset command ran against the connected database       | Never point a shadow database URL or a reset command at the connected database; use a separate throwaway database. Restore with point-in-time recovery into a new database (every plan). |
 
