@@ -1,6 +1,6 @@
 # deploy-on-push
 
-Connect a GitHub repository to a project, and Prisma Builds builds and deploys every push. A workflow running `prisma/cloud-deploy-action` is the alternative for custom build steps.
+Connect a GitHub repository to a project, and Prisma Builds builds and deploys every push. Repositories connected before Prisma Builds deploy through a `prisma/cloud-deploy-action` workflow instead.
 
 ## Priority
 
@@ -50,7 +50,9 @@ npx prisma service list --branch <git-branch> --json
 
 ## The GitHub Actions Alternative
 
-Use [`prisma/cloud-deploy-action`](https://github.com/prisma/cloud-deploy-action) instead of Prisma Builds when the project needs build steps of its own. Repositories already connected with this workflow keep working. Use one or the other, never both: to move a repository to Prisma Builds, delete `.github/workflows/prisma-deploy.yml`.
+[`prisma/cloud-deploy-action`](https://github.com/prisma/cloud-deploy-action) is for repositories connected before Prisma Builds, which keep deploying through it. A repository connected now always gets Prisma Builds, so adding the workflow there deploys every push twice. Use one or the other, never both: to move a repository to Prisma Builds, delete `.github/workflows/prisma-deploy.yml`.
+
+For a repository that should deploy from its own CI and is not connected, use a plain job with a service token instead ([`deploy-cli-and-ci.md`](deploy-cli-and-ci.md#ci-without-a-connected-repository)), or this action with `PRISMA_SERVICE_TOKEN` in the step's `env`.
 
 The workflow uses the same repository connection: a run exchanges its GitHub OIDC token for a 30-minute workspace token, so it needs no stored secret.
 

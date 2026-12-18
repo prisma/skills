@@ -70,7 +70,7 @@ Most commands print exactly one JSON object, the envelope:
 {"formatVersion":1,"ok":false,"commandId":"","exitCode":2,"error":{"code":"CLI.UNKNOWN_COMMAND","severity":"error","summary":"No command registered for `app`","nextActions":[{"kind":"run-command","label":"List every command","command":"prisma --help"}]},"diagnostics":[],"nextActions":[]}
 ```
 
-On success, `ok` is `true` and `result` holds the data; read it with `jq '.result'`. A list's `result` is `{context, items, count}`: `items` holds the resources, `context` the project (and branch) they belong to. Related resources are objects such as `branch: {id, name}`. Warnings are in `diagnostics`. On failure, branch on `error.code`; codes are a stable contract and messages are not.
+Read JSON from stdout only: notices (telemetry, out-of-date skills) go to stderr, so do not pipe `2>&1` into `jq`. On success, `ok` is `true` and `result` holds the data; read it with `jq '.result'`. A list's `result` is `{context, items, count}`: `items` holds the resources, `context` the project (and branch) they belong to. Related resources are objects such as `branch: {id, name}`. Warnings are in `diagnostics`. On failure, branch on `error.code`; codes are a stable contract and messages are not.
 
 `deploy`, `dev`, `auth login`, and `git connect` stream instead: one JSON object per line, starting with `{"kind":"start",...}` and ending with `{"kind":"result","envelope":{...}}`. Read the last line: `tail -n 1 | jq '.envelope.result'`. `service logs` streams the same way.
 

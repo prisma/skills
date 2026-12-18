@@ -15,7 +15,7 @@ Low-level deploy clients from the earlier flow create resources outside the depl
 | Goal | Use |
 |------|-----|
 | Deploy or tear down an app | `prisma deploy`, or `deploy`/`destroy` from `@prisma/composer/control` for a Composer app |
-| Deploy from GitHub | Connect the repository (Prisma Builds), or `prisma/cloud-deploy-action` for custom build steps ([`deploy-on-push.md`](deploy-on-push.md)) |
+| Deploy from GitHub | Connect the repository (Prisma Builds), or deploy from your own CI with a service token ([`deploy-on-push.md`](deploy-on-push.md)) |
 | Read services, versions, builds, logs from your own tool | REST API |
 | A coding agent with its own credential and approval policy | [Agent enrollment](https://www.prisma.io/docs/prisma-compute/agent-enrollment) (REST API) |
 

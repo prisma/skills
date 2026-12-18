@@ -95,12 +95,13 @@ npx prisma deploy --environment feat-search --json | tail -n 1 \
 curl -i https://xyz.ewr.prisma.build
 ```
 
-## CI Without GitHub
+## CI Without a Connected Repository
 
-Any CI runs the same commands with the two credential variables as secrets:
+Any CI, GitHub Actions included, runs the same commands with `PRISMA_SERVICE_TOKEN` and `PRISMA_WORKSPACE_ID` as secrets (and `PRISMA_REGION` for the first deploy). Do not also connect the repository, or each push deploys twice.
 
 ```bash
-npx prisma deploy --environment "pr-$PR_NUMBER" --json --report deploy-report.json
+npx prisma deploy --environment "pr-$PR_NUMBER" --json --no-interactive --report deploy-report.json > deploy.jsonl
+tail -n 1 deploy.jsonl | jq -r '.envelope.result.nodes[].entities[] | select(.url) | .url'
 ```
 
 A Composer app runs `npm ci && npm run build` first. `--build-id <id>` joins a build record your CI already created through `POST /v1/builds`.
