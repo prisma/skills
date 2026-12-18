@@ -48,7 +48,7 @@ npx prisma service list --branch <git-branch> --json
 - A failed build of a service without Composer is often a server that does not listen on `PORT`, or a missing `build` or `start` script (`DEPLOY.SERVICE_BUILD_FAILED`, `DEPLOY.SERVICE_NO_START`).
 - Deleting the Git branch removes the preview's services, databases, and buckets. Production and the default branch are never torn down.
 
-## The GitHub Actions Alternative
+## The GitHub Actions Workflow
 
 [`prisma/cloud-deploy-action`](https://github.com/prisma/cloud-deploy-action) is for repositories connected before Prisma Builds, which keep deploying through it. A repository connected now always gets Prisma Builds, so adding the workflow there deploys every push twice. Use one or the other, never both: to move a repository to Prisma Builds, delete `.github/workflows/prisma-deploy.yml`.
 

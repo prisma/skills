@@ -23,7 +23,7 @@ npx prisma dev --help
 | Deploy a preview environment | `npx prisma deploy --environment <name>` |
 | Deploy production | `npx prisma deploy` |
 | Deploy a Composer app with an `entry` | `npm run build && npx prisma deploy` (entry from `entry` in the `deploy` section, or `--entry module.ts`) |
-| Deploy a `config()` section | `npx prisma deploy`; it builds each service |
+| Deploy a `config()` section given an object | `npx prisma deploy`; it builds each service |
 | Run a Composer app locally, no credentials | `npm run build && npx prisma dev` |
 | Deploy under another app name | `npx prisma deploy --name <name>` |
 | Write the outcome as JSON | `npx prisma deploy --report deploy-report.json` |
@@ -32,8 +32,8 @@ npx prisma dev --help
 What `deploy` does depends on the repository:
 
 - **No `deploy` or `composer` section in `prisma.config.ts`, or no `prisma.config.ts`:** it deploys the folder as one service. It works out the install (from the lockfile), `build` and start commands, prints them, and deploys them as a one-service `config()` section would. See [`deploy-existing-app.md`](deploy-existing-app.md). Needs `prisma` 8.0.0-rc.37 or later.
-- **A `deploy` (or `composer`) section with `config()`:** it installs and builds each service, then deploys the services, databases and buckets listed.
-- **A section with `entry`:** it loads that module and deploys every service, database and bucket it declares. It packages what your build already produced.
+- **A `deploy` (or `composer`) section with `config()` given an object:** it installs and builds each service, then deploys the services, databases and buckets listed.
+- **A section with `entry`, or `config()` given a function:** it loads that module and deploys every service, database and bucket it declares. It packages what your build already produced.
 
 Older releases took the entry as a positional argument (`deploy module.ts`) and previews as `--stage`. Both now fail: `CLI.INVALID_ARGUMENTS` and `CLI.COMMAND_MOVED`.
 
