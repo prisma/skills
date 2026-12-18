@@ -20,7 +20,8 @@ atomicity.
 |---------|------------------------|-------|
 | `prisma.user.findMany(...)` | `db.orm.users.where({ ... }).all()` | Chained API; collection-name keys (see `schema-contract-mapping.md`) |
 | `prisma.user.findFirst(...)` | `db.orm.users.where({ ... }).first()` | `.where(...)` takes a plain equality object, not `{ equals: ... }` |
-| `create` / `update` / `upsert` / `delete` | Same names on `db.orm.<collection>` | Every mutation except `create` needs a `.where(...)` first |
+| `create` / `upsert` | Same names on `db.orm.<collection>` | `upsert` needs a `.where(...)` first |
+| `update` / `delete` | `updateFirst` / `deleteFirst` (named `update` / `delete` before 8.0.0-rc.29) | Need a `.where(...)` first |
 | `updateMany` / `deleteMany` | `updateAll` / `deleteAll` | |
 | `prisma.user.aggregate(...)`, `groupBy(...)` | **No ORM equivalent.** Build a plan with `db.query.from(...).group(...).build()` and run it with `(await db.runtime()).query(plan)` | Group totals come from `acc` in `@prisma/orm-mongo/query-builder` |
 | `<model>.findRaw(...)`, `<model>.aggregateRaw(...)` ([v6 docs](https://www.prisma.io/docs/orm/v6/prisma-client/using-raw-sql/raw-queries#findraw)) | `db.raw.collection('<name>').aggregate([...]).build()`, or `db.query.rawCommand(...)` | Run the plan with `(await db.runtime()).query(plan)` |

@@ -58,13 +58,13 @@ import { deploy } from "@prisma/composer/control";
 import prismaConfig from "./prisma.config.ts";
 
 const result = await deploy({
-  config: { value: prismaConfig.composer, file: "prisma.config.ts" },
+  config: { value: prismaConfig.deploy, file: "prisma.config.ts" },
   environment: "pr-42",
 });
 if (!result.ok) throw new Error(`${result.failure.code}: ${result.failure.message}`);
 ```
 
-- Operations: `deploy`, `destroy`, `dev`, `log`. `config` is required. This shape follows the [`deploy` docs](https://www.prisma.io/docs/cli/deploy) for current releases; 0.28.0 took `entry` and `stage` instead of `environment`.
+- Operations: `deploy`, `destroy`, `dev`, `log`. `config` is required: the `deploy` section (`prismaConfig.composer` under the old name) and its file. Composer 0.28.0 took `entry` and `stage` instead of `environment`. A successful `deploy` returns `{ summary, durationMs }` in `value`; since Composer 0.45.0 a failure is a `DeployFailure`, with `code` and `message`.
 - The control API deploys Composer apps only; a single service without Composer deploys with `prisma deploy`.
 - `deploy` and `destroy` read only `PRISMA_SERVICE_TOKEN` and `PRISMA_WORKSPACE_ID`, never the `auth login` session. Without them they fail with `environment variable PRISMA_WORKSPACE_ID is required`.
 - `log` tails a locally running `prisma dev` app; it is not a platform log reader.
@@ -72,7 +72,7 @@ if (!result.ok) throw new Error(`${result.failure.code}: ${result.failure.messag
 
 ## `@prisma/compute-sdk`
 
-`@prisma/compute-sdk` 0.43.0 is still on npm, and the CLI uses it internally for service operations and log streaming. Its `deploy()` build strategies and `defineComputeConfig` belong to the removed flow: no CLI command reads `prisma.compute.ts`, and its app client calls the deprecated `/v1/apps` endpoints. Do not start new deploy automation on it, and remove it from projects that used it only for `defineComputeConfig`.
+`@prisma/compute-sdk` (0.53.0) is still on npm, and the CLI uses it internally for service operations and log streaming. Its `deploy()` build strategies and `defineComputeConfig` belong to the removed flow: no CLI command reads `prisma.compute.ts`, and its app client calls the deprecated `/v1/apps` endpoints. Do not start new deploy automation on it, and remove it from projects that used it only for `defineComputeConfig`.
 
 ## Bad
 
