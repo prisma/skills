@@ -22,21 +22,23 @@ node --version
 test -f .env && sed 's/=.*/=<redacted>/' .env
 ```
 
-Re-run the failing command with `--json` (and `--report deploy-report.json` for `deploy`) and read `error.code`, `error.why`, and `nextActions`. Never print token or connection-string values.
+Re-run the failing command with `--json` (and `--report deploy-report.json` for `deploy`) and read `error.code`, `error.why`, and `nextActions` (for `deploy`, on the last line's `envelope`). Never print token or connection-string values.
 
 ## CLI and Setup
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | `CLI.UNKNOWN_COMMAND` for `app`, `database`, `agent`, `destroy`, `compute` | The command was removed | Use the replacement in the SKILL.md table |
-| `CLI.INVALID_ARGUMENTS` with `Too many arguments` on `deploy module.ts` or `dev module.ts` | The entry is no longer positional | Set `entry` in the `composer` section, or pass `--entry module.ts` |
+| `CLI.INVALID_ARGUMENTS` with `Too many arguments` on `deploy module.ts` or `dev module.ts` | The entry is no longer positional | Set `entry` in the `deploy` section, or pass `--entry module.ts` |
 | `CLI.COMMAND_MOVED` on `--stage` | Renamed | `--environment <name>` |
 | `Unknown command "auth"` or `"deploy"`, or `prisma dev` starts a database server | A Prisma 6 or 7 `prisma` binary | Install `prisma` 8.x as a dev dependency, or use `npx @prisma/cli@latest` |
 | `ERR_UNKNOWN_FILE_EXTENSION` | Node.js too old to load `module.ts`. Composer supports 22.18 or newer on the 22 line, 24.11 or newer on the 24 line, or 26 or newer | Upgrade Node.js |
-| `CLI.CONFIG_UNREADABLE` with a module error from `effect` | Another `effect` version hoisted over the one `@prisma/composer` pins | Match the app's `effect` to `@prisma/composer`'s `dependencies.effect`, or force it with `overrides` (npm), `pnpm.overrides` or `pnpm-workspace.yaml` `overrides` (pnpm), `resolutions` (Yarn); reinstall |
-| `CLI.CONFIG_SECTION_INVALID` with `CONFIG.SECTION_MISSING` | The repository is a Composer app (`--entry` names a file that exists, or a `prisma-composer.config.*` is present) but `prisma.config.ts` has no `composer` section. `prisma dev` and `deploy list` always need the section | Add the section ([`app-composer-setup.md`](app-composer-setup.md)), or drop `--entry` to deploy one service |
-| `CONFIG.ENTRY_MISSING` | The `composer` section names no `entry` and no `--entry` was passed | Add `entry: "./module.ts"` to the section |
-| `CONFIG.FILE_RETIRED` or `CONFIG.FIELD_RETIRED` | A `prisma-composer.config.ts` or `configPath` from an older Composer | Move `extensions` and `state` into the `composer` section and delete the old file |
+| `CLI.CONFIG_UNREADABLE` with a module error from `effect` | Another `effect` version hoisted over the one `@prisma/composer` pins (4.2.0 since Composer 0.44.0) | Match the app's `effect` to `@prisma/composer`'s `dependencies.effect`, or force it with `overrides` (npm), `pnpm.overrides` or `pnpm-workspace.yaml` `overrides` (pnpm), `resolutions` (Yarn); reinstall |
+| `CLI.CONFIG_SECTION_INVALID` with `CONFIG.SECTION_MISSING` | The repository is a Composer app (`--entry` names a file that exists, or a `prisma-composer.config.*` is present) but `prisma.config.ts` has no `deploy` (or `composer`) section. `prisma dev` and `deploy list` always need the section | Add the section ([`app-composer-setup.md`](app-composer-setup.md)), or drop `--entry` to deploy one service |
+| `CONFIG.ENTRY_MISSING` | The section names no `entry` (or `app`) and no `--entry` was passed | Add `entry: "./module.ts"` to the section |
+| `CONFIG.FILE_RETIRED` or `CONFIG.FIELD_RETIRED` | A `prisma-composer.config.ts` or `configPath` from an older Composer | Move `extensions` and `state` into the `deploy` section and delete the old file |
+| `CONFIG.SECTION_TWICE` | `prisma.config.ts` has both `deploy` and `composer` | Keep `deploy` |
+| `CLI.SECOND_PACKAGE_COPY` | `prisma` and the app's `@prisma/composer*` or `@prisma/orm-*` packages are different releases | Install the Composer and ORM versions that `prisma` depends on (`npm view prisma@<version> dependencies`), each exact |
 | `ASSEMBLE.EXTENSION_MISSING` | A service uses `nextjs()` but `nextjsBuild()` is not in `extensions` | Add `nextjsBuild()` from `@prisma/composer/nextjs/control` |
 | `COMPOSE.GRAPH_INVALID` naming an id | A provision id or service name with a hyphen or other non-alphanumeric character | Use `[A-Za-z0-9]` only; at least three characters for provision ids |
 | Bun APIs fail while the CLI loads `module.ts` | The `prisma` bin runs under Node | `bun node_modules/.bin/prisma deploy` |
@@ -45,6 +47,7 @@ Re-run the failing command with `--json` (and `--report deploy-report.json` for 
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
+| `VARIABLE.GROUPS_NOT_ENABLED` from `project variable` | The workspace has no variable groups | Use `project env add KEY --role production` (and `--role preview`) |
 | `CLI.CREDENTIALS_REQUIRED` | No session and no service token | Ask the user to run `npx prisma auth login`; in CI set `PRISMA_SERVICE_TOKEN` and `PRISMA_WORKSPACE_ID` |
 | Error about a blank `PRISMA_SERVICE_TOKEN` | The variable is set but empty | Unset it or provide a token |
 | Commands act in the wrong workspace | Another stored session is current, or a service token overrides it | `auth workspace list --json`, then `auth workspace use <id>`; unset `PRISMA_SERVICE_TOKEN` to use sessions |
@@ -60,10 +63,10 @@ Re-run the failing command with `--json` (and `--report deploy-report.json` for 
 | `DEPLOY.SERVICE_INSTALL_FAILED` | The install command from the lockfile failed | Run it locally and fix what it reports, or set `install` in the `service` section of `prisma.config.ts`. `meta.output` holds the end of its output |
 | `DEPLOY.SERVICE_BUILD_FAILED` | The `build` script failed | Run `npm run build` locally and fix it, or set `build` in the `service` section (`null` skips it) |
 | `DEPLOY.SERVICE_NO_START` | No `start` script (or it runs a dev server), no server file or static site in the build output, no entry file such as `index.ts` | Add a `start` script, or set `start` or `static` in the `service` section |
-| `DEPLOY.SERVICE_FILES_OUTSIDE_FOLDER` | The server imports files from outside its folder, as a member of an npm, pnpm, Yarn or Bun workspace does | Deploy a folder that installs its own packages; workspace members cannot deploy as one service yet |
+| `DEPLOY.SERVICE_FILES_OUTSIDE_FOLDER`, or a deploy error naming the first file outside the service folder | The server imports files from outside its folder, as a member of an npm, pnpm, Yarn or Bun workspace does | Deploy a folder that installs its own packages; workspace members cannot deploy as one service yet |
 | A warning that the whole folder and `node_modules` were uploaded | The server's imports could not be followed | Expect slower starts; read the warning's reason |
 | Deployed, but the URL times out or returns 502 | The server ignores `PORT`, or binds `localhost` | Listen on `process.env.PORT` and bind `0.0.0.0`, or set `port` in the `service` section |
-| Queries fail on Compute but work locally | `DATABASE_URL` is not set on the project, or holds `-` from an older Composer release | `npx prisma project env add DATABASE_URL --role production` (and `--role preview`), then redeploy |
+| Queries fail on Compute but work locally | `DATABASE_URL` is not set on the project, or holds `-` from an older Composer release | `npx prisma project variable add DATABASE_URL --group production` (and `--group preview`), then redeploy |
 
 ## Composer Deploy Pipeline
 
@@ -73,7 +76,9 @@ Re-run the failing command with `--json` (and `--report deploy-report.json` for 
 | `ASSEMBLE.SERVICE_MISSING` | The module provisions no service | Provision at least one `compute()` service |
 | `DEPLOY.STAGE_INVALID` | The environment name is not a valid Git ref name | Rename the environment |
 | A connection input "declares param ..., but its producer ... did not supply it" | An authored connection or extension does not supply a declared value | Fix the producer's outputs; mark the param optional only if absent is valid |
-| Deploy fails early naming a missing variable | An `envParam`/`envSecret` name is unset on the environment and in the shell | Export it in the deploying shell or set it with `project env add` |
+| Deploy fails early naming a missing variable | A platform variable the app declares with `variable()` has no value; the deploy never copies it from the shell | Set it with the `project variable add` command the error names |
+| `No provider is registered for resource type 'PrismaCloud.ServiceVariableNames'` | The environment was deployed with Composer 0.45.0 or later, and this deploy uses an older one | Upgrade `prisma` and the Composer packages; never clear the deploy state |
+| A changed `publicUrl()` hostname fails the first deploy after upgrading to Composer 0.45.0 | That deploy must not also change a hostname or the service it targets | Deploy once unchanged, then change it |
 | `MIGRATION_PATH_NOT_FOUND` | A `postgres(contract)` schema change has no committed migration | `prisma contract emit`, `prisma migration plan --name <slug>`, commit `migrations/` |
 | `DEPLOY.ENGINE_FAILED` | The deploy engine or the platform rejected the generated stack | Read the engine lines in the error; it names `.prisma-composer/alchemy.run.ts` and a command that reproduces the failure |
 | `DEPLOY.BUILD_REQUIRED` from `destroy` | `destroy` packages the built app too | Build, then destroy |
@@ -94,7 +99,7 @@ Re-run the failing command with `--json` (and `--report deploy-report.json` for 
 | A changed env var has no effect | Values resolve at deploy time | Redeploy (or promote) |
 | A resource disappeared after a deploy | Its `provision()` was removed from `module.ts` | Restore the declaration and redeploy |
 | A preview's database is empty | Environments get their own new databases for databases a Composer module declares | Seed it; production data is never copied |
-| A preview writes to the production database | A service without Composer reads `DATABASE_URL`, and previews have no preview-scoped value | `npx prisma project env add DATABASE_URL --role preview` with a non-production database |
+| A preview writes to the production database | A service without Composer reads `DATABASE_URL`, and previews have no preview-scoped value | `npx prisma project variable add DATABASE_URL --group preview` with a non-production database |
 
 ## Deploy on Push
 
@@ -105,6 +110,7 @@ Re-run the failing command with `--json` (and `--report deploy-report.json` for 
 | Push deploys nothing on a workflow-only repository | No workflow on the pushed branch | Connect with Prisma Builds, or add the workflow to that branch |
 | Green run with `skipped-no-credential` | Repository not connected, no `id-token: write`, or a fork | Connect the repository, add the permission |
 | `CLI.UNKNOWN_COMMAND` inside the action | Action release v1.5.0 or older | Use `prisma/cloud-deploy-action@v1` |
+| Job summary or `urls` output missing services after upgrading to Composer 0.45.0 | Action older than v1.13.1, which cannot read the version 3 run report | Use `@v1` (v1.13.1 or later) |
 | Install step fails on pnpm or Yarn in a Composer app | The action auto-detects npm and Bun only | Set `install-command` |
 
 ## Custom Domains

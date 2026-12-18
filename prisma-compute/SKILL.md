@@ -1,17 +1,17 @@
 ---
 name: prisma-compute
-description: Deploy and operate apps on Prisma Compute with the Prisma 8 CLI. Use whenever the user mentions Prisma Compute, deploying or hosting an app on Prisma ("deploy my app", "put it online"), `prisma deploy`, the `service` section of `prisma.config.ts`, `prisma dev`, Prisma Composer apps (`module.ts`, `compute()`, the `composer` section of `prisma.config.ts`), preview environments, deploy on push (Prisma Builds, `prisma git connect`, `prisma/cloud-deploy-action`), `prisma build list`, `prisma service` logs, versions, rollback, or custom domains, `project env`, `PRISMA_SERVICE_TOKEN`, regions, 504s, sleeping instances, or `waitUntil`; also when a project still uses the removed `@prisma/cli app deploy`, `prisma.compute.ts`, `defineComputeConfig`, or `compute:deploy` surface, or the old `prisma deploy module.ts --stage` form.
+description: Deploy and operate apps on Prisma Compute with the Prisma 8 CLI. Use whenever the user mentions Prisma Compute, deploying or hosting an app on Prisma ("deploy my app", "put it online"), `prisma deploy`, the `service` section of `prisma.config.ts`, `prisma dev`, Prisma Composer apps (`module.ts`, `compute()`, `config()`, the `deploy` or `composer` section of `prisma.config.ts`), preview environments, deploy on push (Prisma Builds, `prisma git connect`, `prisma/cloud-deploy-action`), `prisma build list`, `prisma service` logs, versions, rollback, or custom domains, `project variable` or `project env`, `PRISMA_SERVICE_TOKEN`, regions, 504s, sleeping instances, or `waitUntil`; also when a project still uses the removed `@prisma/cli app deploy`, `prisma.compute.ts`, `defineComputeConfig`, or `compute:deploy` surface, or the old `prisma deploy module.ts --stage` form.
 license: MIT
 metadata:
   author: prisma
-  version: "3.0.0"
+  version: "3.1.0"
 ---
 
 # Prisma Compute
 
-Deploy TypeScript apps to Prisma Compute and operate them afterwards with the Prisma 8 CLI, `prisma`. `npx prisma deploy` in a repository with no Composer configuration deploys it as one service, with the repository's own install, build and start scripts. A Prisma Composer app (a `module.ts` root module) is for an app with several services, or with databases and buckets declared in code.
+Deploy TypeScript apps to Prisma Compute and operate them afterwards with the Prisma 8 CLI, `prisma`. `npx prisma deploy` in a repository with no Composer configuration deploys it as one service, with the repository's own install, build and start scripts. A Prisma Composer app is for an app with several services, or with databases and buckets declared in code. Its configuration is the `deploy` section of `prisma.config.ts`; the section's older name, `composer`, still works.
 
-Verified against `prisma` 8.0.0-rc.43 (npm `latest`, with `@prisma/composer` and `@prisma/composer-prisma-cloud` 0.43.0) and `prisma/cloud-deploy-action` v1.13.0. Deploying without a Composer configuration needs `prisma` 8.0.0-rc.37 or later. The Composer material in the references was first verified against `prisma` 8.0.0-rc.21 to rc.23 and Composer 0.28.0 to 0.30.0. The CLI moves fast: run `npx prisma <group> --help` before using a flag this skill does not show.
+Commands, flags and `--json` output checked against `prisma` 8.0.0-rc.45 (npm `latest`, with `@prisma/composer` and `@prisma/composer-prisma-cloud` 0.45.0) and `prisma/cloud-deploy-action` v1.13.1; output of commands that need an account was checked against the CLI's published result schemas. Deploys were last run with `prisma` 8.0.0-rc.43 and Composer 0.43.0. Deploying without a Composer configuration needs `prisma` 8.0.0-rc.37 or later. The Composer material in the references was first verified against `prisma` 8.0.0-rc.21 to rc.23 and Composer 0.28.0 to 0.30.0. The CLI moves fast: run `npx prisma <group> --help` before using a flag this skill does not show.
 
 ## Version-Matched Skills
 
@@ -34,7 +34,7 @@ The Compute CLI from before Composer is gone. Its commands fail with `CLI.UNKNOW
 | `compute:deploy` script | `npx prisma deploy`, or the `deploy` script current `create-prisma` generates |
 | `app deploy --branch <name>` | `npx prisma deploy --environment <name>` |
 | `app deploy --prod`, `--no-promote`, `app promote` | No `--environment` deploys production; `service version promote <version-id>` |
-| `prisma deploy module.ts`, `prisma dev module.ts` (positional entry) | `entry: "./module.ts"` in the `composer` section, or `--entry module.ts`. A positional entry fails with `CLI.INVALID_ARGUMENTS` |
+| `prisma deploy module.ts`, `prisma dev module.ts` (positional entry) | `entry: "./module.ts"` in the `deploy` section, or `--entry module.ts`. A positional entry fails with `CLI.INVALID_ARGUMENTS` |
 | `prisma deploy --stage <name>` | `--environment <name>`. `--stage` fails with `CLI.COMMAND_MOVED` |
 | `app show`, `app open`, `app list-deploys`, `app show-deploy` | `service show <service>`, `service open <service>`, `service version list <service>`, `service version show <version-id>` |
 | `app logs` | `service logs <service>` |
@@ -42,7 +42,7 @@ The Compute CLI from before Composer is gone. Its commands fail with `CLI.UNKNOW
 | `app domain ...` | `service domain ... --service <service>` |
 | `app remove` | Remove the `provision()` from `module.ts` and deploy, or `service delete <service> --confirm <service>` |
 | `database ...` | `postgres ...` |
-| `project env remove` | `project env delete` |
+| `project env remove` | `project variable delete <key> --group <name> --confirm <key>` (`project env delete` still works and is soon deprecated) |
 | `auth logout --workspace <id>` | `auth workspace logout <id>` |
 | `agent install`, `agent update`, `agent status` | `npx skills add prisma/skills --skill prisma-compute`; `npx prisma skills sync` for package skills |
 | `PRISMA_PROJECT_ID`, `PRISMA_APP_ID`, `PRISMA_SERVICE_ID` | `--project <id-or-name>`, the service as a positional argument, and `.prisma/local.json` from `project link` |
@@ -78,18 +78,18 @@ A repository with `prisma.compute.ts` or a `compute:deploy` script was set up fo
 ### 1. CLI surface (CRITICAL)
 
 - `cli-prisma-8-binary` - Platform and deploy commands exist only in the Prisma 8 CLI. In a Prisma 6 or 7 project, `npx prisma` runs that version's ORM CLI, which has no `auth`, `project`, `service`, or `deploy`; Prisma 7's `dev` starts a local database instead. Check `npx prisma --version`; outside a Prisma 8 project use `npx @prisma/cli@latest <command>`.
-- `cli-help-first` - Command groups are `auth`, `project` (with `project env`), `postgres`, `bucket`, `branch`, `build`, `git`, and `service` (with `service version` and `service domain`), plus `deploy` (with `deploy list`), `dev`, `init`, `skills`, and `feedback`. Read `--help` before using a flag.
-- `cli-json` - Pass `--json`, and `--no-interactive` in scripts. Branch on `error.code` (`NAMESPACE.SUBCODE`) and follow `nextActions`; do not parse messages.
+- `cli-help-first` - Command groups are `auth`, `project` (with `project variable` and the older `project env`), `postgres` (with `postgres pitr`), `bucket`, `branch`, `build`, `git`, and `service` (with `service version` and `service domain`), plus `deploy` (with `deploy list`), `dev`, `emulator`, `init`, `skills`, and `feedback`. Read `--help` before using a flag; `service`, `build`, `branch`, `git`, `project env`, `project variable` and `deploy` are Preview and may change in any release.
+- `cli-json` - Pass `--json`, and `--no-interactive` in scripts. Most commands print one envelope: read `.result` (platform lists such as `branch list` are `{context, items, count}`), and on failure branch on `.error.code` (`NAMESPACE.SUBCODE`) and follow `nextActions`; do not parse messages. Commands marked `streams: true` in `prisma --help --json` (today `deploy`, `dev`, `auth login`, `git connect`) and `service logs` print JSON lines ending with `{"kind":"result","envelope":...}`. Filters written for releases before 8.0.0-rc.45 (`.envelope.result...`, `.branches[]`) need rewriting. See [`cli-command-map.md`](references/cli-command-map.md).
 - `cli-explicit-targets` - Name the service as the first argument, the project with `--project` (or link the directory), and a preview with `--branch`. Without `--branch` a command targets the production branch; the CLI does not read the current Git branch.
 - `cli-consent-tokens` - Destructive commands need `--confirm <token>` with an exact id, name, or hostname. `--yes` cannot grant consent. Run them only when the user asked for that action.
 
 ### 2. App declaration (CRITICAL)
 
-- `app-single-service` - A repository with no `composer` section in `prisma.config.ts` (or no `prisma.config.ts`) deploys as one service: one program that answers HTTP requests, or one folder of static files. Install comes from the lockfile, build is the `build` script, and start is the `start` script (unless it runs a dev server), else a server file or static site the build wrote, else an entry file such as `index.ts`. The server listens on `PORT`. An optional `service` section in `prisma.config.ts` sets `install`, `build`, `start`, `static`, or `port`. See [`deploy-existing-app.md`](references/deploy-existing-app.md).
-- `app-composer-optional` - Use Composer only when the app needs it: several services, databases and buckets declared in code, previews that get their own new databases, or migrations applied on deploy. A Composer app has `module.ts`, a `service.ts` per server (`compute({ name, deps, build })`), and a `composer` section in `prisma.config.ts` with `entry`, `prismaCloud()`, `nodeBuild()` (plus `nextjsBuild()` for Next.js), and `state: prismaState()`. See [`app-composer-setup.md`](references/app-composer-setup.md).
+- `app-single-service` - A repository with no `deploy` or `composer` section in `prisma.config.ts` (or no `prisma.config.ts`) deploys as one service: one program that answers HTTP requests, or one folder of static files. Install comes from the lockfile, build is the `build` script, and start is the `start` script (unless it runs a dev server), else a server file or static site the build wrote, else an entry file such as `index.ts`. The server listens on `PORT`. An optional `service` section in `prisma.config.ts` sets `install`, `build`, `start`, `static`, or `port`. See [`deploy-existing-app.md`](references/deploy-existing-app.md).
+- `app-composer-optional` - Use Composer only when the app needs it: several services, databases and buckets declared in code, previews that get their own new databases, or migrations applied on deploy. Services that are ordinary programs reading `process.env` can be listed in a `deploy: config(name, { api: service({ dir, install, build, start }) })` section, and the deploy builds each one. Services written against Composer's API need `module.ts` (an `appRoot()`), a `service.ts` per server (`compute({ name, deps, build })`), and a `deploy` section with `entry`, `prismaCloud()`, `nodeBuild()` (plus `nextjsBuild()` for Next.js), and `state: prismaState()`. See [`app-composer-setup.md`](references/app-composer-setup.md).
 - `app-build-adapter` - Composer only: `node({ module: import.meta.url, entry })` for one self-contained bundle, `node({ module, dir, entry })` for a built directory, `nextjs({ module, appDir })` for Next.js standalone. Add `dependencies: "external"` to `node()` when the build leaves packages as imports. See [`app-framework-builds.md`](references/app-framework-builds.md).
-- `app-region` - The first deploy creates the project and needs a region: `PRISMA_REGION`, or `prismaCloud({ region: "eu-central-1" })` in a Composer app. The region cannot change later.
-- `app-databases` - Without Composer, the service reads its database from an env var such as `DATABASE_URL`, set with `project env add`. In Composer, `rawPostgres()` (package root) delivers `{ url }` and `postgres(contract)` from `@prisma/composer-prisma-cloud/orm` adds a typed client and applies committed migrations on deploy; read both through `service.load()`.
+- `app-region` - The first deploy creates the project and needs a region: `PRISMA_REGION`, or `prismaCloud({ region: "eu-central-1" })` in a Composer app with an `entry`. The region cannot change later.
+- `app-databases` - Without Composer, the service reads its database from an env var such as `DATABASE_URL`, set with `project variable add DATABASE_URL --group production` (and `--group preview`). In Composer, `rawPostgres()` (package root) delivers `{ url }` and `postgres(contract)` from `@prisma/composer-prisma-cloud/orm` adds a typed client and applies committed migrations on deploy; read both through `service.load()`.
 - `app-names` - One service deploys under `--name`, else `name` in `package.json`, else the folder name. In Composer, provision ids and service names allow `[A-Za-z0-9]` only, the platform rejects ids shorter than three characters, and the root module name becomes the project name.
 
 ### 3. Runtime (CRITICAL)
@@ -103,12 +103,12 @@ A repository with `prisma.compute.ts` or a `compute:deploy` script was set up fo
 ### 4. Deploy (HIGH)
 
 - `deploy-no-config-first` - For an existing app that is one service, run `npx prisma deploy` with no Composer files. Do not scaffold `module.ts` or `service.ts` unless the app needs several services or declared databases and buckets.
-- `deploy-build-first` - A deploy without Composer runs install and `build` itself. A Composer deploy does not run your build script: build, then `npx prisma deploy`.
+- `deploy-build-first` - A deploy without Composer, and the services of a `config()` section given an object, run install and `build` in the deploy. A Composer app with an `entry` (or `config()` given a function) does not run your build script: build, then `npx prisma deploy`.
 - `deploy-dev-first` - In a Composer app, `npx prisma dev` runs the whole app locally with no credentials. Without Composer, run the app's own start command with `PORT` set. Verify each local URL before deploying.
 - `deploy-production-intent` - A deploy without `--environment`, and a push to the default branch of a connected repository, change production. Get the user's go-ahead first; use `--environment <name>` for previews.
-- `deploy-auth` - On a workstation the user runs `npx prisma auth login` (browser). In CI set `PRISMA_SERVICE_TOKEN` and `PRISMA_WORKSPACE_ID`. Check `npx prisma auth whoami --json` (`envelope.result.authenticated`, `envelope.result.workspace`) before deploying.
-- `deploy-link-after` - `deploy` finds or creates the project by the app's name (or `--name`) and does not write `.prisma/local.json`. Run `npx prisma project link <app-name>` afterwards, or pass `--project`, before `service`, `build`, `git`, or `project env` commands.
-- `deploy-on-push` - Connect the repository in the Prisma Console (or `npx prisma git connect`), and Prisma Builds builds and deploys every push. The repository needs no workflow. Never add the `cloud-deploy-action` workflow to a repository Prisma Builds deploys: every push deploys twice. The workflow is the alternative for custom build steps. See [`deploy-on-push.md`](references/deploy-on-push.md).
+- `deploy-auth` - On a workstation the user runs `npx prisma auth login` (browser). In CI set `PRISMA_SERVICE_TOKEN` and `PRISMA_WORKSPACE_ID`. Check `npx prisma auth whoami --json` (`.result.authenticated`, `.result.workspace`) before deploying.
+- `deploy-link-after` - `deploy` finds or creates the project by the app's name (or `--name`) and does not write `.prisma/local.json`. Run `npx prisma project link <app-name>` afterwards, or pass `--project`, before `service`, `build`, `git`, or `project variable` commands.
+- `deploy-on-push` - Connect the repository in the Prisma Console (or `npx prisma git connect`), and Prisma Builds builds and deploys every push. The repository needs no workflow. Never add the `cloud-deploy-action` workflow to a repository Prisma Builds deploys: every push deploys twice. The workflow is for repositories connected before Prisma Builds; a repository that deploys from its own CI instead stays unconnected and uses a service token. See [`deploy-on-push.md`](references/deploy-on-push.md).
 - `deploy-existing-app` - An existing single-service server deploys as it is, once it listens on `PORT` and reads its database URL from an env var. The Composer route (`module.mjs`, `src/service.mts`, `service.load().db.client`) is for apps that need it. See [`deploy-existing-app.md`](references/deploy-existing-app.md). In a Prisma 6 or 7 project, run the Prisma 8 CLI as `npx @prisma/cli@latest deploy`; the Composer route needs the app on Prisma 8 first (`prisma-postgres-upgrade`).
 - `deploy-verify-url` - Take each service URL from the deploy output (`--json` result or `--report <path>`) and request it.
 
@@ -117,9 +117,9 @@ A repository with `prisma.compute.ts` or a `compute:deploy` script was set up fo
 - `ops-logs` - `service logs <service>` reads the live version; `--version-id <id>` reads another, `--follow` streams.
 - `ops-builds` - `build list` lists builds (Prisma Builds and workflow runs). `build logs` reads only GitHub Actions runs; a Prisma Builds log is in the Console.
 - `ops-versions` - `service version promote <version-id>` rebuilds with production env vars. `service version rollback <service> --to <id> --confirm <id>` switches back without a rebuild.
-- `ops-env-write-only` - `project env add|update|list|delete` with `--role production`, `--role preview`, or `--branch <name>`. Values are never returned and apply on the next deploy.
-- `ops-domains` - `service domain add <hostname> --service <service>`, create the CNAME it reports, then `service domain wait`. Production branch only.
-- `ops-secrets-once` - `postgres create`, `postgres connection create|rotate`, and `bucket key create` print credentials once. Store them; never echo them.
+- `ops-env-write-only` - `project variable add|update|delete --group <name>` (`production`, `preview`, or a custom group) and `project variable list`. Values are never returned and apply on the next deploy. A workspace without variable groups gets `VARIABLE.GROUPS_NOT_ENABLED`; use `project env add|update|list|delete --role production|preview` there. `project env` warns that it will soon be deprecated, and its `--branch` overrides are being removed.
+- `ops-domains` - `service domain add <hostname> --service <service>`, create the CNAME it reports, then `service domain wait`. Production branch only. A Composer app can instead declare its hostname with `publicUrl()`; the deploy prints the DNS records to publish.
+- `ops-secrets-once` - `postgres create`, `postgres connection create|rotate`, `postgres pitr restore`, and `bucket key create` print credentials once. Store them; never echo them.
 
 ### 6. Debugging (HIGH)
 
@@ -135,12 +135,12 @@ A repository with `prisma.compute.ts` or a `compute:deploy` script was set up fo
 
 ## Preferred Workflow
 
-1. Inspect `package.json` (is `prisma` 8.0.0-rc.37 or later a dev dependency, or is it Prisma 6 or 7, are there `build` and `start` scripts, are `@prisma/composer` packages installed?), `prisma.config.ts` (is there a `composer` section?), `module.ts`, and leftovers from the removed flow (`prisma.compute.ts`, `compute:deploy`).
+1. Inspect `package.json` (is `prisma` 8.0.0-rc.37 or later a dev dependency, or is it Prisma 6 or 7, are there `build` and `start` scripts, are `@prisma/composer` packages installed?), `prisma.config.ts` (is there a `deploy` or `composer` section?), `module.ts`, and leftovers from the removed flow (`prisma.compute.ts`, `compute:deploy`).
 2. Choose the path:
    - **One service, no Composer configuration:** keep it that way. Make the server listen on `PORT` and bind `0.0.0.0`, and read its database URL from an env var. Add a `service` section only to replace a command the deploy picks.
-   - **Composer app, or an app that needs several services or declared databases:** install and declare it as [`app-composer-setup.md`](references/app-composer-setup.md) shows, pinning the Composer packages to the version that matches the installed `prisma`. Build, run `npx prisma dev`, and request each local URL it prints.
+   - **Composer app, or an app that needs several services or declared databases:** install and declare it as [`app-composer-setup.md`](references/app-composer-setup.md) shows, pinning the Composer packages to the version that matches the installed `prisma` (0.45.0 for 8.0.0-rc.45; a mismatch stops with `CLI.SECOND_PACKAGE_COPY`). An existing Composer app moving to 0.45.0 also moves every `@prisma/orm-*` package to 8.0.0-rc.29 and follows the upgrade notes in the synced Composer and `prisma-8` skills: deploy the upgrade unchanged to every environment first, and note that an environment that set its own `DATABASE_URL` moves to Composer's new, empty database. Build, run `npx prisma dev`, and request each local URL it prints.
 3. In a Prisma 8 project, or one with no `prisma`, install it and sync the package skills: `npm install -D prisma && npx prisma skills sync`. In a Prisma 6 or 7 project, run the commands below as `npx @prisma/cli@latest <command>` instead.
-4. Run `npx prisma auth whoami --json`. If `envelope.result.authenticated` is `false`, ask the user to run `npx prisma auth login`.
+4. Run `npx prisma auth whoami --json`. If `.result.authenticated` is `false`, ask the user to run `npx prisma auth login`.
 5. Deploy a preview with `npx prisma deploy --environment <name> --json` (a Composer app runs its build first), or production without `--environment` once the user confirms. A new project needs `PRISMA_REGION`.
 6. Request each printed URL, then `npx prisma project link <app-name>` and `npx prisma service list --json` (add `--branch <environment>` for a preview).
 7. For deploy on push, ask the user to connect the repository in the Console; Prisma Builds deploys every push from then on.
@@ -150,10 +150,10 @@ A repository with `prisma.compute.ts` or a `compute:deploy` script was set up fo
 
 - Do not run `@prisma/cli app ...` or `database ...`, and do not create `prisma.compute.ts`.
 - Do not run platform commands through a Prisma 6 or 7 `prisma` binary.
-- Do not scaffold `module.ts`, `service.ts`, or a `composer` section for a single-service app that needs no declared databases or buckets.
+- Do not scaffold `module.ts`, `service.ts`, or a `deploy` section for a single-service app that needs no declared databases or buckets.
 - Do not add `.github/workflows/prisma-deploy.yml` to a repository connected with Prisma Builds; each push would deploy twice.
 - Do not read the port or connection strings from `process.env` in a Composer service.
-- Do not expect a Composer deploy to run your build script, to migrate a `rawPostgres()` database, or to copy production data into an environment.
+- Do not expect a Composer app with an `entry` to run your build script, a `rawPostgres()` database without `migrate` to be migrated, or production data to be copied into an environment.
 - Do not pass `--yes` to destructive commands; it cannot grant consent.
 - Do not run `auth login` non-interactively, and do not run `git connect` without a person at a browser when the Prisma GitHub App does not cover the repository yet.
 - Do not push to the default branch of a connected repository without the user's go-ahead; it deploys production.
@@ -162,7 +162,7 @@ A repository with `prisma.compute.ts` or a `compute:deploy` script was set up fo
 
 - [`cli-command-map.md`](references/cli-command-map.md): every verified command, global flags, JSON envelope, targeting, consent tokens
 - [`deploy-existing-app.md`](references/deploy-existing-app.md): an existing app deployed as one service, the `service` section, and the Composer route for a `tsc` server
-- [`deploy-on-push.md`](references/deploy-on-push.md): Prisma Builds, `git connect`, and the `prisma/cloud-deploy-action` alternative
+- [`deploy-on-push.md`](references/deploy-on-push.md): Prisma Builds, `git connect`, and the `prisma/cloud-deploy-action` workflow of repositories connected before it
 - [`deploy-cli-and-ci.md`](references/deploy-cli-and-ci.md): `prisma deploy`, environments, credentials, output, CI, teardown
 - [`app-composer-setup.md`](references/app-composer-setup.md): when to use Composer, the minimum declaration, region, databases, config and secrets, porting from `prisma.compute.ts`
 - [`app-framework-builds.md`](references/app-framework-builds.md): build output and `build:` adapter per framework in a Composer app

@@ -10,7 +10,7 @@ CRITICAL
 
 Agents trained on the earlier Compute CLI reach for `@prisma/cli app deploy` and `database ...`, which no longer exist, and for `deploy module.ts --stage`, which the current CLI rejects. The current CLI also refuses to guess: it needs explicit targets, exact consent tokens for destructive actions, and the Prisma 8 binary.
 
-Verified with `prisma` 8.0.0-rc.43 and `@prisma/cli` 8.0.0-rc.43 (same commands; the `@prisma/cli` binary is named `prisma-cli`).
+Verified with `prisma` 8.0.0-rc.43 and `@prisma/cli` 8.0.0-rc.43 (same commands; the `@prisma/cli` binary is named `prisma-cli`). The command list, flags, help and the `--json` output of the commands that need no account were checked again with `prisma` 8.0.0-rc.45; the output of commands that need an account was checked against the CLI's published result schemas.
 
 ## Which Binary Runs
 
@@ -19,7 +19,7 @@ Verified with `prisma` 8.0.0-rc.43 and `@prisma/cli` 8.0.0-rc.43 (same commands;
 | Project with `prisma` 8.x in `devDependencies` | `npx prisma <command>` (or `bunx prisma`, `pnpm exec prisma`) |
 | No local `prisma`, or a Prisma 6/7 project | `npx @prisma/cli@latest <command>` |
 
-A Prisma 6 or 7 `prisma` binary has no `auth`, `project`, `service`, `branch`, `build`, `git`, or `deploy` commands. In Prisma 7, `dev` starts a local Prisma Postgres server and `postgres` only links an existing database. `npx prisma --version` prints the version; in a non-terminal it prints a JSON envelope with `result.version`.
+A Prisma 6 or 7 `prisma` binary has no `auth`, `project`, `service`, `branch`, `build`, `git`, or `deploy` commands. In Prisma 7, `dev` starts a local Prisma Postgres server and `postgres` only links an existing database. `npx prisma --version` prints the version; `npx prisma --version --json` prints it as `result.version`.
 
 ## Commands
 
@@ -27,9 +27,10 @@ A Prisma 6 or 7 `prisma` binary has no `auth`, `project`, `service`, `branch`, `
 |---------|-----------------------|-------|
 | `auth` | `login`, `logout`, `whoami`, `workspace list`, `workspace use [id-or-name]`, `workspace logout <id-or-name>` | `login` opens a browser. `logout` ends every stored session |
 | `project` | `list`, `show [id-or-name]`, `create <name> [--region]`, `link [id-or-name]`, `rename <name>`, `delete <id-or-name>`, `transfer <id-or-name>` | `create` and `link` write `.prisma/local.json` and gitignore it |
-| `project env` | `add [KEY=VALUE\|KEY]`, `update`, `list`, `delete <key>`; scope with `--role production\|preview` or `--branch <git-name>`; `--file <dotenv>` for `add`/`update` | Values are write-only |
-| `postgres` | `list`, `show`, `create <name> [--region] [--branch]`, `usage`, `delete`, `backup list\|restore`, `connection list\|create\|rotate\|delete` | Connection URLs print once |
-| `bucket` | `list`, `create [--name] [--branch]`, `delete <bucket-id>`, `key list\|create\|delete` | Keys print once |
+| `project variable` | `add [KEY=VALUE\|KEY]`, `update`, `delete <key>`, each with `--group <name>`; `list [--group] [--branch [--service]]`; `group list\|create\|update\|delete`; `--file <dotenv>` for `add`/`update` | Values are write-only. Replaces `project env` |
+| `project env` | `add`, `update`, `list`, `delete <key>`; scope with `--role production\|preview` or `--branch <git-name>` | Soon deprecated; runs warn `PROJECT.ENV_SOON_DEPRECATED` (`PROJECT.ENV_OVERRIDE_SOON_DEPRECATED` for `--branch`, which writes branch overrides that are being removed) |
+| `postgres` | `list`, `show`, `create <name> [--region] [--branch]`, `usage`, `delete`, `pitr show\|restore`, `backup list\|restore`, `connection list\|create\|rotate\|delete` | Connection URLs print once. `pitr restore <database> --to <time> --name <new>` restores into a new database |
+| `bucket` | `list`, `create [--name] [--branch]`, `delete <bucket-id>`, `key list\|create <bucket-id>`, `key delete <bucket-id> <key-id>` | Keys print once |
 | `branch` | `list` | No create or delete |
 | `build` | `list [--state] [--limit]`, `logs [build] [--tail] [--errors]` | `list` shows Prisma Builds and workflow runs; `logs` reads only GitHub Actions runs |
 | `git` | `connect [git-url]`, `disconnect` | `connect` links with Prisma Builds. It needs a browser only while the Prisma GitHub App does not cover the repository |
@@ -38,12 +39,15 @@ A Prisma 6 or 7 `prisma` binary has no `auth`, `project`, `service`, `branch`, `
 | `service domain` | `add`, `show`, `wait [--timeout]`, `retry`, `delete`, each `<hostname> --service <service>` | Production branch only |
 | `deploy` | `--entry <path>`, `--name`, `--environment <name>`, `--report <path>`, `--build-id <id>` | No Composer config: deploys one service and runs install and build. Composer app: deploys the module named by `entry` or `--entry`, and does not run your build script |
 | `deploy list` | `--entry`, `--name`, `--environment` | What the last deploy of a Composer app recorded, with platform ids and URLs |
+| `emulator list` | | The local emulators `prisma dev` shares across apps |
 | `dev` | `--entry <path>`, `--name`, `--environment`, `--fresh`, `--detach` | Composer app only, local, no credentials. `dev url <address>`, `dev stop` |
 | `init` | `--skills <agents>`, `--postinstall/--no-postinstall` | Local only; never edits an existing `prisma.config.ts` |
 | `skills` | `sync [--disable\|--enable]`, `list` | Copies package-shipped skills |
 | `feedback <message>` | `--email <address>` | Anonymous unless `--email` |
 
-`contract`, `db`, `migration`, `orm`, `lsp`, and `telemetry` belong to Prisma ORM and the CLI itself; they are outside this skill. There is no `destroy`, `log`, `app`, `database`, `agent`, or `compute` command. A positional entry (`deploy module.ts`) fails with `CLI.INVALID_ARGUMENTS`, and `--stage` with `CLI.COMMAND_MOVED`.
+`contract`, `db`, `migration`, `orm`, `lsp`, `studio`, and `telemetry` belong to Prisma ORM and the CLI itself; they are outside this skill.
+
+The `service`, `build`, `branch`, `git`, `project env` and `project variable` commands and `deploy` are Preview: they may change in any release, and their help says so. `npx prisma --help --json` lists every command, its flags and its maturity as data. There is no `destroy`, `log`, `app`, `database`, `agent`, or `compute` command. A positional entry (`deploy module.ts`) fails with `CLI.INVALID_ARGUMENTS`, and `--stage` with `CLI.COMMAND_MOVED`.
 
 ## Global Flags
 
@@ -56,17 +60,25 @@ Every command accepts these:
 - `--config <path>`: read another config file instead of `./prisma.config.ts`
 - `--log-level error|warn|info|verbose`, `-v`, `-q`, `--color/--no-color`
 
-When stdout is not a terminal the CLI already writes JSON; pass `--json` anyway so the intent is explicit. When `CI` is set (and not `false`), prompts are off.
+Without `--json`, a piped command prints tab-separated data lines to stdout, not JSON, so pass `--json` whenever a script or agent reads the output. When `CI` is set (and not `false`), prompts are off.
 
 ## JSON Output
 
-Each command prints one envelope:
+Most commands print exactly one JSON object, the envelope:
 
 ```json
-{"kind":"result","envelope":{"ok":false,"commandId":"","error":{"code":"CLI.UNKNOWN_COMMAND","summary":"No command registered for `app`","nextActions":[{"kind":"run-command","command":"prisma --help"}]},"nextActions":[]}}
+{"formatVersion":1,"ok":false,"commandId":"","exitCode":2,"error":{"code":"CLI.UNKNOWN_COMMAND","severity":"error","summary":"No command registered for `app`","nextActions":[{"kind":"run-command","label":"List every command","command":"prisma --help"}]},"diagnostics":[],"nextActions":[]}
 ```
 
-On success, `envelope.ok` is `true` and `envelope.result` holds the data. On failure, branch on `envelope.error.code`; codes are a stable contract and messages are not. Codes you will meet:
+Read JSON from stdout only: notices (telemetry, out-of-date skills) go to stderr, so do not pipe `2>&1` into `jq`. On success, `ok` is `true` and `result` holds the data; read it with `jq '.result'`. A platform list's `result` (`project list`, `branch list`, `service list` and the like) is `{context, items, count}`: `items` holds the resources, `context` the project (and branch) they belong to. Related resources are objects such as `branch: {id, name}`. Warnings are in `diagnostics`. On failure, branch on `error.code`; codes are a stable contract and messages are not.
+
+Commands whose entry in `npx prisma --help --json` has `streams: true` print a stream instead (today `deploy`, `dev`, `auth login`, and `git connect`): one JSON object per line, starting with `{"kind":"start",...}` and ending with `{"kind":"result","envelope":{...}}`. Read the last line: `tail -n 1 | jq '.envelope.result'`. `service logs` streams the same way.
+
+Releases before 8.0.0-rc.45 wrapped every command's envelope as `{"kind":"result","envelope":...}` and named lists differently (`branches[]`, `database.branchId`). Filters such as `.envelope.result.branches` return nothing on current releases; rewrite them against `.result.items`.
+
+Example: `npx prisma branch list --json | jq -r '.result.items[] | select(.role == "preview") | .name'`. Branch items are `{id, name, role}` (`role` is `production` or `preview`) and carry no creation time; `build list` items have `createdAt` and `branch.name`.
+
+Codes you will meet:
 
 | Code | Meaning |
 |------|---------|
@@ -83,7 +95,7 @@ On success, `envelope.ok` is `true` and `envelope.result` holds the data. On fai
 | `DEPLOY.SERVICE_INSTALL_FAILED`, `DEPLOY.SERVICE_BUILD_FAILED` | A deploy without Composer ran the install or build command and it failed; `meta.output` holds the end of its output |
 | `DEPLOY.SERVICE_NO_START` | A deploy without Composer found no way to start the service |
 
-`deploy --json` of a Composer app also emits step events and ends with `envelope.result.summary.nodes[].entities[]`, where each entity has `kind` (`compute-service`, `postgres-database`), `id`, and, for services, `url`.
+The last line of `deploy --json` holds `envelope.result`: `app.name`, `environment`, and `nodes[]`, each with an `address` (such as `my-app.web`) and `entities[]`. Each entity has `kind` (`compute-service`, `postgres-database`, `bucket`, `public-url`; expect others), `id`, and, when public, `url`. A deploy without Composer reports its one service the same way, at `<name>.web`. The `--report` file (version 3) has the same `app`, `environment` and `nodes`, plus `outcome` and, on failure, `failure.code`.
 
 ## Targeting
 
@@ -107,6 +119,10 @@ These commands stop at a consent prompt. In a non-interactive run, pass the toke
 | `postgres connection rotate <connection-id>` | Connection id |
 | `postgres connection delete <connection-id>` | Connection id |
 | `bucket delete <bucket-id>` | Bucket id |
+| `bucket key delete <bucket-id> <key-id>` | Key id |
+| `project variable delete <key> --group <name>` | Key |
+| `project variable group delete <name>` | Group name |
+| `project env delete <key>` | Key |
 | `service delete <service>` | Service name |
 | `service version delete <version-id>` | Version id |
 | `service version rollback <service> --to <version-id>` | Target version id |

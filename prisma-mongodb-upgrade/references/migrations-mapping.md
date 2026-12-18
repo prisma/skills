@@ -50,8 +50,7 @@ npx prisma db verify --db "$DATABASE_URL"
   `migration plan` derives the operations. Rendered MongoDB migrations import their factories
   (`createCollection`, `validatedCollection`, `setValidation`, `createIndex`, `dropIndex`,
   `collMod`, `dataTransform`) from `@prisma/orm-mongo/target/migration`.
-- **Marker storage:** Prisma 8 records the database's contract state in a document in the
-  `_prisma_migrations` collection.
+- **Marker storage:** Prisma 8 records the database's contract state in the `prisma_signatures`, `prisma_config` and `prisma_ledger` collections. Releases before 8.0.0-rc.29 used one `_prisma_migrations` collection; the first command of rc.29 or later that changes the database moves it.
 - **DDL is not transactional on MongoDB:** an interrupted `db migrate` is resumed by running
   it again. After fixing anything by hand, run `prisma db sign` so the signature matches the
   database.

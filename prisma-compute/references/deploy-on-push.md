@@ -1,6 +1,6 @@
 # deploy-on-push
 
-Connect a GitHub repository to a project, and Prisma Builds builds and deploys every push. A workflow running `prisma/cloud-deploy-action` is the alternative for custom build steps.
+Connect a GitHub repository to a project, and Prisma Builds builds and deploys every push. Repositories connected before Prisma Builds deploy through a `prisma/cloud-deploy-action` workflow instead.
 
 ## Priority
 
@@ -21,7 +21,7 @@ If Prisma cannot build the repository as it is, the Console's setup agent opens 
 ## Previews and Databases
 
 - A preview gets its own new database only for databases a Composer module declares. Production data is never copied into it.
-- An app without Composer reads its database from `DATABASE_URL` (or a similar variable), so a preview is only as separate as that variable's preview-scoped value. Set a preview `DATABASE_URL` that points at a non-production database: `npx prisma project env add DATABASE_URL --role preview`.
+- An app without Composer reads its database from `DATABASE_URL` (or a similar variable), so a preview is only as separate as that variable's preview-scoped value. Set a preview `DATABASE_URL` that points at a non-production database: `npx prisma project variable add DATABASE_URL --group preview`.
 - Variables resolve at deploy time, so a changed value applies from the next push.
 
 ## Setup From the CLI
@@ -33,12 +33,12 @@ npx prisma git connect                      # uses the origin remote
 
 `git connect` fails with `PROJECT.SETUP_REQUIRED` when the directory is not linked. If the Prisma GitHub App does not cover the repository yet, it opens the install page in a browser and waits, so a person has to finish that step; with `--no-interactive` it fails with `CLI.INTERACTION_REQUIRED`. Once the app covers the repository, the command needs no browser.
 
-`git connect` links with Prisma Builds, like the Console, so the repository needs no workflow. `--json` returns `repositoryConnection.builder`: `prisma` for Prisma Builds, `github_actions` for the workflow.
+`git connect` links with Prisma Builds, like the Console, so the repository needs no workflow. `--json` prints JSON lines; the last line's `envelope.result.repositoryConnection.builder` is `prisma` for Prisma Builds, `github_actions` for the workflow.
 
 ## Checking a Push
 
 ```bash
-npx prisma build list --json                 # newest first: Prisma Builds and workflow runs
+npx prisma build list --json | jq '.result.items[] | {state, branch: .branch.name, createdAt}'   # newest first
 npx prisma build list --state failed
 npx prisma service list --branch <git-branch> --json
 ```
@@ -48,9 +48,11 @@ npx prisma service list --branch <git-branch> --json
 - A failed build of a service without Composer is often a server that does not listen on `PORT`, or a missing `build` or `start` script (`DEPLOY.SERVICE_BUILD_FAILED`, `DEPLOY.SERVICE_NO_START`).
 - Deleting the Git branch removes the preview's services, databases, and buckets. Production and the default branch are never torn down.
 
-## The GitHub Actions Alternative
+## The GitHub Actions Workflow
 
-Use [`prisma/cloud-deploy-action`](https://github.com/prisma/cloud-deploy-action) instead of Prisma Builds when the project needs build steps of its own. Repositories already connected with this workflow keep working. Use one or the other, never both: to move a repository to Prisma Builds, delete `.github/workflows/prisma-deploy.yml`.
+[`prisma/cloud-deploy-action`](https://github.com/prisma/cloud-deploy-action) is for repositories connected before Prisma Builds, which keep deploying through it. A repository connected now always gets Prisma Builds, so adding the workflow there deploys every push twice. Use one or the other, never both: to move a repository to Prisma Builds, delete `.github/workflows/prisma-deploy.yml`.
+
+For a repository that should deploy from its own CI and is not connected, use a plain job with a service token instead ([`deploy-cli-and-ci.md`](deploy-cli-and-ci.md#ci-without-a-connected-repository)), or this action with `PRISMA_SERVICE_TOKEN` in the step's `env`.
 
 The workflow uses the same repository connection: a run exchanges its GitHub OIDC token for a 30-minute workspace token, so it needs no stored secret.
 
@@ -88,17 +90,17 @@ jobs:
 - Bun 1.3.10 or newer must be on the runner `PATH`; `oven-sh/setup-bun@v2` provides it.
 - GitHub reads the workflow from the pushed commit, so a branch created before the file existed deploys nothing until it contains the file.
 
-Inputs (from `action.yml` in v1.13.0):
+Inputs (from `action.yml` in v1.13.1, the first release that reads Composer 0.45.0's version 3 run report; `@v1` points at it):
 
 | Input | Default | Notes |
 |-------|---------|-------|
 | `build-command` | `npm run build` | Composer mode: run verbatim; `none` skips the build. Not used in single-app mode, where the Prisma CLI builds the service |
 | `install-command` | auto | `npm ci` or `bun install --frozen-lockfile` from the lockfile; a Composer module with pnpm or Yarn must set it |
-| `module` | auto | The Composer entry. Empty uses `module.ts` when it exists, else an app in the `composer` section of `prisma.config.ts`; a repository with neither deploys in single-app mode |
+| `module` | auto | The Composer entry. Empty uses `module.ts` when it exists, else an app in the `deploy` (or `composer`) section of `prisma.config.ts`; a repository with neither deploys in single-app mode |
 | `name` | auto | Single-app mode only: the name to deploy under, else `name` in `package.json`, else the folder name |
 | `environment` | derived | Empty: the default branch is production, other branches become an environment of the same name. `stage` is its deprecated older name |
 | `working-directory` | `.` | For monorepos |
-| `prisma-version` | empty | Used only when the repository has no `prisma` dev dependency; otherwise the installed version deploys |
+| `prisma-version` | empty | Composer mode: used only when the repository has no `prisma` dev dependency, and empty then refuses to deploy. Single-app mode: always runs this version, else the newest, except that a repository with a `prisma.config.ts` and its own `prisma` runs its own when this is empty. Set an exact version |
 | `mode` | `deploy` | `destroy` was not verified against the current CLI; try it on a throwaway environment first |
 
 Outputs: `outcome` (`succeeded`, `failed`, `skipped-no-credential`), `url` (root service), `urls` (JSON map of service address to URL), `build-id`, `report-path`. Repositories that are not connected can pass `PRISMA_SERVICE_TOKEN` from a secret in the step's `env`; an explicit token wins over OIDC.

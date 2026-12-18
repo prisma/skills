@@ -10,9 +10,7 @@ CRITICAL
 
 ## Why It Matters
 
-`npx prisma deploy` (`prisma` 8.0.0-rc.37 or later) deploys a repository with no `composer`
-section in `prisma.config.ts`, or no `prisma.config.ts` at all, as one service. It runs the
-repository's own install, build and start scripts. Scaffolding `module.ts`, `service.ts` and the
+`npx prisma deploy` (`prisma` 8.0.0-rc.37 or later) deploys a repository with no `deploy` or `composer` section in `prisma.config.ts`, or no `prisma.config.ts` at all, as one service. It runs the repository's own install, build and start scripts. Scaffolding `module.ts`, `service.ts` and the
 Composer packages into such an app adds files, pinned versions and failure points the deploy does
 not need. Use Composer only when the app needs several services, databases or buckets declared
 in code, previews with their own new databases, or migrations applied on deploy.
@@ -23,12 +21,9 @@ What the deploy runs:
 
 - **Install** from the lockfile.
 - **Build**: the `build` script of `package.json`.
-- **Start**: the first of the `start` script (unless it runs a development server), a server file
-  or static site the build wrote, or an entry file such as `index.ts`. A Next.js app whose
-  `start` is `next start` is uploaded as its standalone output.
-- The upload holds what the start command loads (source files and the `node_modules` files it
-  imports), the standalone output, or the folder of static files. `.git` and `.env*` files are
-  never uploaded.
+- **Start**: the first of the `start` script (unless it runs a development server), a server file or static site the build wrote, or an entry file such as `index.ts`. A Next.js app with no `start` script is uploaded as its standalone output.
+- The deploy prints the three commands it picked, then deploys them as a one-service `config()` section would; the service's address is `<name>.web`, and it receives `WEB_URL`, its own public URL.
+- The upload holds what the start command loads (source files and the `node_modules` files it imports), the standalone output, or the folder of static files. `.git` and `.env*` files are never uploaded.
 
 What the app must do:
 
@@ -38,12 +33,9 @@ What the app must do:
   app.listen(Number(process.env.PORT ?? 3000), "0.0.0.0");
   ```
 
-- Read its database and secrets from environment variables, set on the project with
-  `npx prisma project env add DATABASE_URL --role production` (and `--role preview` with a
-  non-production database). Ask the user for values; never invent them. If the project holds a
+- Read its database and secrets from environment variables, set on the project with `npx prisma project variable add DATABASE_URL --group production` (and `--group preview` with a non-production database). Ask the user for values; never invent them. If the project holds a
   `DATABASE_URL` of `-`, an older Composer release wrote it; replace it.
-- Install its packages in its own folder. A member of an npm, pnpm, Yarn or Bun workspace stops
-  with `DEPLOY.SERVICE_FILES_OUTSIDE_FOLDER`.
+- Install its packages in its own folder. A member of an npm, pnpm, Yarn or Bun workspace stops with an error naming the first file outside the folder (`DEPLOY.SERVICE_FILES_OUTSIDE_FOLDER` when the CLI builds it).
 
 Deploy a preview first, then production with the user's go-ahead:
 
@@ -82,9 +74,7 @@ export default definePrismaConfig({
 | `static` | A folder of static files to serve, in place of `start` |
 | `port` | The port the server listens on; without it, the server reads `PORT` |
 
-A failed install, build, or start detection stops the deploy before anything is created, with
-`DEPLOY.SERVICE_INSTALL_FAILED`, `DEPLOY.SERVICE_BUILD_FAILED`, or `DEPLOY.SERVICE_NO_START`. The
-error's `meta.output` holds the end of the failed command's output.
+No way to start the service stops the deploy with `DEPLOY.SERVICE_NO_START` before anything is created. A failed install or build stops it too: with `DEPLOY.SERVICE_INSTALL_FAILED` or `DEPLOY.SERVICE_BUILD_FAILED` (whose `meta.output` holds the end of the command's output) when the CLI builds the folder to find the start command, otherwise with Composer's deploy error, which prints the command's output. Run the same command locally to fix it.
 
 For deploy on push, connect the repository in the Console: Prisma Builds deploys it the same way
 on every push, with no workflow. See [`deploy-on-push.md`](deploy-on-push.md).
@@ -111,15 +101,11 @@ rather than the `module.ts` and `service.ts` the rest of this skill shows, and d
 
 ### Versions
 
-Install the Composer packages with `--save-exact` at the version that matches the installed
-`@prisma/orm-postgres` (today `0.34.0` for `8.0.0-rc.20`), or the versions the setup pull request
-wrote. The latest Composer release does not work with an older `@prisma/orm-postgres`. Use
-Node.js 24.11 or newer locally: `prisma dev` refuses Node.js 22.
+This route was verified with the versions the Console's setup pull request writes: Composer `0.34.0` with `@prisma/orm-postgres` `8.0.0-rc.20`. Install the Composer packages with `--save-exact` at the versions the setup pull request wrote, or those; the code and commands below are for them. Do not mix in a newer Composer: each Composer release works only with the ORM and `prisma` versions it was released with, and a mismatch stops with `CLI.SECOND_PACKAGE_COPY`. Use Node.js 24.11 or newer locally: `prisma dev` refuses Node.js 22.
 
-`prisma` 8.0.0-rc.43 bundles Composer 0.43.0 and reads the entry from `entry` in the `composer`
-section, or `--entry`. Older releases took it as a positional argument (`prisma deploy module.mjs`)
-and previews as `--stage`; with those, check `npx prisma deploy --help` and drop `entry` from the
-section if the CLI rejects it.
+`entry` in the section and `--entry` came with Composer 0.35.0. On the 0.34.0 route, check `npx prisma deploy --help`: if it rejects them, leave `entry` out of the section and pass the module as an argument (`npx prisma deploy module.mjs`, `npx prisma dev module.mjs`).
+
+Moving such an app to current releases (`prisma` 8.0.0-rc.45, Composer 0.45.0, ORM 8.0.0-rc.29) is an upgrade: follow the ORM's upgrade guides in the synced `prisma-8` skill, then the "Upgrading from Composer ..." notes in the synced `prisma-composer-core-concepts` skill. On those releases the section is named `deploy` (`composer` still works), the root is `appRoot()`, `envSecret()` is replaced by `variable.secret()`, and values are set with `project variable add`. Composer 0.45.0 also gives each service Composer's own `DATABASE_URL`: an environment that set its own value moves to Composer's database, which starts empty, so move the data first.
 
 ### What the setup pull request adds
 
@@ -225,9 +211,9 @@ When there is no setup pull request, write these, then apply fixes 1 to 6.
    const SESSION_SECRET = service.input().sessionSecret.expose();
    ```
 
-   Add `arktype` as a direct dependency, at the version `@prisma/composer` uses
-   (`npm ls arktype`). The user sets the values with `prisma project env add KEY --role
-   production` and `--role preview`. Ask the user for values; never invent secrets.
+   Add `arktype` as a direct dependency, at the version `@prisma/composer` uses (`npm ls arktype`). The user sets the values with `prisma project env add KEY --role production` and `--role preview` (`project variable add KEY --group ...` on `prisma` 8.0.0-rc.45 or later). Ask the user for values; never invent secrets.
+
+   On Composer 0.40.0 and later there is no `envSecret()`: the root is `appRoot()` from `@prisma/composer`, and it declares the variable: `const sessionSecret = provision(variable.secret({ name: "SESSION_SECRET" }))` (`variable` from `@prisma/composer-prisma-cloud`), then `input: { sessionSecret }`.
 
 Then ask the user before pushing. After the push, `npx prisma service list --branch
 prisma-cloud/setup` shows the preview URL.
@@ -245,8 +231,7 @@ export const db = postgres({ contract, url: process.env["DATABASE_URL"]! }); // 
 
 ## Good
 
-The same Express app, listening on `PORT`, deployed with `npx prisma deploy` and
-`DATABASE_URL` set with `project env add`.
+The same Express app, listening on `PORT`, deployed with `npx prisma deploy` and `DATABASE_URL` set with `project variable add`.
 
 In a Composer service:
 

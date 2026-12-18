@@ -8,7 +8,7 @@ HIGH
 
 ## Why It Matters
 
-`deploy` chooses the project by the app's name rather than the directory link, and targets production unless told otherwise. A Composer deploy also does not run your build script. Getting any of these wrong ships stale code, deploys into the wrong project, or changes production by accident.
+`deploy` chooses the project by the app's name rather than the directory link, and targets production unless told otherwise. A Composer app with an `entry` also does not run your build script. Getting any of these wrong ships stale code, deploys into the wrong project, or changes production by accident.
 
 ## Commands
 
@@ -22,7 +22,8 @@ npx prisma dev --help
 | Deploy one service (no Composer config) | `npx prisma deploy`; it installs and builds first |
 | Deploy a preview environment | `npx prisma deploy --environment <name>` |
 | Deploy production | `npx prisma deploy` |
-| Deploy a Composer app | `npm run build && npx prisma deploy` (entry from `entry` in the `composer` section, or `--entry module.ts`) |
+| Deploy a Composer app with an `entry` | `npm run build && npx prisma deploy` (entry from `entry` in the `deploy` section, or `--entry module.ts`) |
+| Deploy a `config()` section given an object | `npx prisma deploy`; it builds each service |
 | Run a Composer app locally, no credentials | `npm run build && npx prisma dev` |
 | Deploy under another app name | `npx prisma deploy --name <name>` |
 | Write the outcome as JSON | `npx prisma deploy --report deploy-report.json` |
@@ -30,8 +31,9 @@ npx prisma dev --help
 
 What `deploy` does depends on the repository:
 
-- **No `composer` section in `prisma.config.ts`, or no `prisma.config.ts`:** it deploys the folder as one service. It installs from the lockfile, runs the `build` script, detects the start command, and uploads what the service needs. See [`deploy-existing-app.md`](deploy-existing-app.md). Needs `prisma` 8.0.0-rc.37 or later.
-- **A `composer` section:** it loads the module named by `entry` (or `--entry`) and deploys every service, database and bucket it declares. It packages what your build already produced.
+- **No `deploy` or `composer` section in `prisma.config.ts`, or no `prisma.config.ts`:** it deploys the folder as one service. It works out the install (from the lockfile), `build` and start commands, prints them, and deploys them as a one-service `config()` section would. See [`deploy-existing-app.md`](deploy-existing-app.md). Needs `prisma` 8.0.0-rc.37 or later.
+- **A `deploy` (or `composer`) section with `config()` given an object:** it installs and builds each service, then deploys the services, databases and buckets listed.
+- **A section with `entry`, or `config()` given a function:** it loads the app's root (the `entry` module, or the function) and deploys every service, database and bucket it declares. It packages what your build already produced.
 
 Older releases took the entry as a positional argument (`deploy module.ts`) and previews as `--stage`. Both now fail: `CLI.INVALID_ARGUMENTS` and `CLI.COMMAND_MOVED`.
 
@@ -55,7 +57,7 @@ Older releases took the entry as a positional argument (`deploy module.ts`) and 
 The deploy finds the project in the workspace by the app's name and creates it if none exists: `--name`, else the root module's name for a Composer app, else `name` in `package.json` or the folder name for one service. It does not read or write `.prisma/local.json`, and it has no `--project` flag.
 
 - A project with the same name that this app did not create can stop the deploy. Deploy with `--name <unique-name>` or rename the app.
-- After the first deploy, link the directory so other commands target the project: `npx prisma project link <app-name>`. Otherwise pass `--project <app-name>` to `service`, `build`, `git`, and `project env` commands.
+- After the first deploy, link the directory so other commands target the project: `npx prisma project link <app-name>`. Otherwise pass `--project <app-name>` to `service`, `build`, `git`, and `project variable` commands.
 
 ## Credentials
 
@@ -67,7 +69,7 @@ The deploy finds the project in the workspace by the app's name and creates it i
 
 A non-empty `PRISMA_SERVICE_TOKEN` takes priority over stored sessions. A set-but-empty value is an error. Never print the token; check presence with `test -n "${PRISMA_SERVICE_TOKEN:-}"`.
 
-Input fields bound with `envParam`/`envSecret` in a Composer app are stored per environment. A fresh environment starts with none, so CI must export those values; the first deploy copies missing names from the shell to the environment.
+A deploy never copies values from the shell or `.env` to the platform. Platform variables a Composer app declares with `variable()` must be set with `project variable add` before the deploy; a deploy stops when a required one has no value and names the command that sets it.
 
 ## Output
 
@@ -80,20 +82,26 @@ my-app
          https://xyz.ewr.prisma.build
 ```
 
-A deploy without Composer first prints the install and build output, the start command it picked, and what the upload holds (`Build output: ... traced from server.js`).
+A deploy without Composer first prints the commands it picked (`Install command: npm ci (from lockfile)`, `Build command: ...`, `Start command: ...`), then deploys like a Composer app, with the service at `<name>.web`.
 
-`--report <path>` (or `PRISMA_COMPOSER_REPORT_FILE`) writes the outcome as JSON, including `failure.code` when the deploy fails. Request each service URL after the deploy:
+`--json` prints JSON lines; the last is `{"kind":"result","envelope":...}`, and `envelope.result.nodes[].entities[]` holds each resource's `kind`, `id` and `url`. `--report <path>` (or `PRISMA_COMPOSER_REPORT_FILE`) writes the outcome as a version 3 report (`outcome`, `app.name`, `environment`, `nodes`), with `failure.code` when the deploy fails. Read the URLs and request each one:
+
+```bash
+npx prisma deploy --environment feat-search --json | tail -n 1 \
+  | jq -r '.envelope.result.nodes[].entities[] | select(.kind == "compute-service") | .url'
+```
 
 ```bash
 curl -i https://xyz.ewr.prisma.build
 ```
 
-## CI Without GitHub
+## CI Without a Connected Repository
 
-Any CI runs the same commands with the two credential variables as secrets:
+Any CI, GitHub Actions included, runs the same commands with `PRISMA_SERVICE_TOKEN` and `PRISMA_WORKSPACE_ID` as secrets (and `PRISMA_REGION` for the first deploy). Do not also connect the repository, or each push deploys twice.
 
 ```bash
-npx prisma deploy --environment "pr-$PR_NUMBER" --json --report deploy-report.json
+npx prisma deploy --environment "pr-$PR_NUMBER" --json --no-interactive --report deploy-report.json > deploy.jsonl
+tail -n 1 deploy.jsonl | jq -r '.envelope.result.nodes[].entities[] | select(.url) | .url'
 ```
 
 A Composer app runs `npm ci && npm run build` first. `--build-id <id>` joins a build record your CI already created through `POST /v1/builds`.
@@ -103,22 +111,21 @@ A Composer app runs `npm ci && npm run build` first. `--build-id <id>` joins a b
 The CLI has no `destroy` command, and `branch` has no delete.
 
 - Connected GitHub repository: deleting the Git branch tears down the matching preview (services, databases, buckets). Production and the default branch are never torn down this way.
-- Otherwise, for a Composer app: call `destroy` from `@prisma/composer/control` with an explicit target. It needs `PRISMA_SERVICE_TOKEN` and `PRISMA_WORKSPACE_ID` in the environment and the app already built:
+- Otherwise, for a Composer app: call `destroy` from `@prisma/composer/control` with an explicit `environment` (required, even for production). It needs `PRISMA_SERVICE_TOKEN` and `PRISMA_WORKSPACE_ID` in the environment and the app already built:
 
 ```ts
-// destroy-stage.ts
+// destroy-environment.ts
 import { destroy } from "@prisma/composer/control";
 import prismaConfig from "./prisma.config.ts";
 
 const result = await destroy({
-  entry: "module.ts",
-  config: { value: prismaConfig.composer, file: "prisma.config.ts" },
-  target: { kind: "stage", stage: "pr-42" },
+  config: { value: prismaConfig.deploy, file: "prisma.config.ts" },
+  environment: "pr-42",
 });
 if (!result.ok) throw new Error(`${result.failure.code}: ${result.failure.message}`);
 ```
 
-This shape is from `@prisma/composer` 0.28.0, where `config` is required: the `composer` section and the path of the file that declares it. Current releases take `environment: "pr-42"` (or `"production"`) in place of `target`; check the installed `prisma-composer-core-concepts` skill. Pass `name` when the app was deployed with `--name`. Destroying an environment removes its resources, branch, and data; destroying production removes its resources and deletes the project once it is empty. Get the user's confirmation first.
+`config` is the `deploy` section (`prismaConfig.composer` if the app still uses the old name) and the file that declares it. Pass `entry` when the section has none, and `name` when the app was deployed with `--name`. Destroying an environment removes its resources, branch, and data; destroying production removes its resources and deletes the project once it is empty. To remove a whole app with every environment, use `npx prisma project delete <project-id> --confirm <project-id>`. Get the user's confirmation first.
 
 ## Bad
 
