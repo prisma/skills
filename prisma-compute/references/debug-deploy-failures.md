@@ -47,6 +47,7 @@ Re-run the failing command with `--json` (and `--report deploy-report.json` for 
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
+| `VARIABLE.GROUPS_NOT_ENABLED` from `project variable` | The workspace has no variable groups | Use `project env add KEY --role production` (and `--role preview`) |
 | `CLI.CREDENTIALS_REQUIRED` | No session and no service token | Ask the user to run `npx prisma auth login`; in CI set `PRISMA_SERVICE_TOKEN` and `PRISMA_WORKSPACE_ID` |
 | Error about a blank `PRISMA_SERVICE_TOKEN` | The variable is set but empty | Unset it or provide a token |
 | Commands act in the wrong workspace | Another stored session is current, or a service token overrides it | `auth workspace list --json`, then `auth workspace use <id>`; unset `PRISMA_SERVICE_TOKEN` to use sessions |
@@ -77,7 +78,7 @@ Re-run the failing command with `--json` (and `--report deploy-report.json` for 
 | A connection input "declares param ..., but its producer ... did not supply it" | An authored connection or extension does not supply a declared value | Fix the producer's outputs; mark the param optional only if absent is valid |
 | Deploy fails early naming a missing variable | A platform variable the app declares with `variable()` has no value; the deploy never copies it from the shell | Set it with the `project variable add` command the error names |
 | `No provider is registered for resource type 'PrismaCloud.ServiceVariableNames'` | The environment was deployed with Composer 0.45.0 or later, and this deploy uses an older one | Upgrade `prisma` and the Composer packages; never clear the deploy state |
-| A changed public URL hostname fails the first deploy after upgrading to Composer 0.45.0 | That deploy must not also change a hostname or the service it targets | Deploy once unchanged, then change it |
+| A changed `publicUrl()` hostname fails the first deploy after upgrading to Composer 0.45.0 | That deploy must not also change a hostname or the service it targets | Deploy once unchanged, then change it |
 | `MIGRATION_PATH_NOT_FOUND` | A `postgres(contract)` schema change has no committed migration | `prisma contract emit`, `prisma migration plan --name <slug>`, commit `migrations/` |
 | `DEPLOY.ENGINE_FAILED` | The deploy engine or the platform rejected the generated stack | Read the engine lines in the error; it names `.prisma-composer/alchemy.run.ts` and a command that reproduces the failure |
 | `DEPLOY.BUILD_REQUIRED` from `destroy` | `destroy` packages the built app too | Build, then destroy |

@@ -157,7 +157,7 @@ Deploy and operate apps on Prisma Compute with the Prisma 8 CLI. `prisma deploy`
 - `prisma deploy` without Composer: install, build and start detection, `PORT`, and the `service` section of `prisma.config.ts`
 - Composer app declaration: `config()` services, `module.ts`, `compute()`, build adapters per framework, and the `deploy` section of `prisma.config.ts`
 - `prisma dev` and `prisma deploy`, `--environment` previews, regions, and service-token CI
-- Deploy on push with Prisma Builds (Console or `prisma git connect`), `prisma build list`, and the `prisma/cloud-deploy-action` alternative
+- Deploy on push with Prisma Builds (Console or `prisma git connect`), `prisma build list`, and CI deploys with a service token
 - `prisma service` logs, versions, rollback, and domains; `prisma project variable` and `prisma postgres pitr`; reading `--json` output
 - Compute runtime limits: Bun, binding `0.0.0.0`, 60 seconds to first byte, `waitUntil` and `KeepAwakeGuard`
 - `create-prisma` scaffolds, the REST API, and the Composer control API

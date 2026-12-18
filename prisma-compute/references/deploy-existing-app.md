@@ -22,7 +22,7 @@ What the deploy runs:
 - **Install** from the lockfile.
 - **Build**: the `build` script of `package.json`.
 - **Start**: the first of the `start` script (unless it runs a development server), a server file or static site the build wrote, or an entry file such as `index.ts`. A Next.js app with no `start` script is uploaded as its standalone output.
-- The deploy prints the three commands it picked, then deploys them as a one-service `config()` section would; the service's address is `<name>.web`, and every service gets the project variable `WEB_URL`.
+- The deploy prints the three commands it picked, then deploys them as a one-service `config()` section would; the service's address is `<name>.web`, and it receives `WEB_URL`, its own public URL.
 - The upload holds what the start command loads (source files and the `node_modules` files it imports), the standalone output, or the folder of static files. `.git` and `.env*` files are never uploaded.
 
 What the app must do:
@@ -101,14 +101,9 @@ rather than the `module.ts` and `service.ts` the rest of this skill shows, and d
 
 ### Versions
 
-Install the Composer packages with `--save-exact` at the version that matches the installed
-`@prisma/orm-postgres` (today `0.34.0` for `8.0.0-rc.20`), or the versions the setup pull request
-wrote. The latest Composer release does not work with an older `@prisma/orm-postgres`. Use
-Node.js 24.11 or newer locally: `prisma dev` refuses Node.js 22.
+This route was verified with the versions the Console's setup pull request writes: Composer `0.34.0` with `@prisma/orm-postgres` `8.0.0-rc.20`. Install the Composer packages with `--save-exact` at the versions the setup pull request wrote, or those; the code and commands below are for them. Do not mix in a newer Composer: each Composer release works only with the ORM and `prisma` versions it was released with, and a mismatch stops with `CLI.SECOND_PACKAGE_COPY`. Use Node.js 24.11 or newer locally: `prisma dev` refuses Node.js 22.
 
-`prisma` 8.0.0-rc.45 bundles Composer 0.45.0 and reads the entry from `entry` in the `deploy` section (the `composer` section the setup pull request writes still works), or `--entry`. Older releases took it as a positional argument (`prisma deploy module.mjs`)
-and previews as `--stage`; with those, check `npx prisma deploy --help` and drop `entry` from the
-section if the CLI rejects it.
+Moving such an app to current releases (`prisma` 8.0.0-rc.45, Composer 0.45.0, ORM 8.0.0-rc.29) is an upgrade: follow the ORM's upgrade guides in the synced `prisma-8` skill, then the "Upgrading from Composer ..." notes in the synced `prisma-composer-core-concepts` skill. On those releases the section is named `deploy` (`composer` still works), the root is `appRoot()`, `envSecret()` is replaced by `variable.secret()`, and values are set with `project variable add`. Composer 0.45.0 also gives each service Composer's own `DATABASE_URL`: an environment that set its own value moves to Composer's database, which starts empty, so move the data first.
 
 ### What the setup pull request adds
 
@@ -214,9 +209,9 @@ When there is no setup pull request, write these, then apply fixes 1 to 6.
    const SESSION_SECRET = service.input().sessionSecret.expose();
    ```
 
-   Add `arktype` as a direct dependency, at the version `@prisma/composer` uses (`npm ls arktype`). The user sets the values with `prisma project variable add KEY --group production` and `--group preview` (`project env add KEY --role ...` on a `prisma` without `project variable`). Ask the user for values; never invent secrets.
+   Add `arktype` as a direct dependency, at the version `@prisma/composer` uses (`npm ls arktype`). The user sets the values with `prisma project env add KEY --role production` and `--role preview` (`project variable add KEY --group ...` on `prisma` 8.0.0-rc.45 or later). Ask the user for values; never invent secrets.
 
-   Composer 0.40.0 and later have no `envSecret()`. There, the root is `appRoot()` from `@prisma/composer`, and it declares the variable: `const sessionSecret = provision(variable.secret({ name: "SESSION_SECRET" }))` (`variable` from `@prisma/composer-prisma-cloud`), then `input: { sessionSecret }`.
+   On Composer 0.40.0 and later there is no `envSecret()`: the root is `appRoot()` from `@prisma/composer`, and it declares the variable: `const sessionSecret = provision(variable.secret({ name: "SESSION_SECRET" }))` (`variable` from `@prisma/composer-prisma-cloud`), then `input: { sessionSecret }`.
 
 Then ask the user before pushing. After the push, `npx prisma service list --branch
 prisma-cloud/setup` shows the preview URL.

@@ -26,7 +26,7 @@ npx prisma skills sync
 
 ## Services Without Composer Code
 
-Services that are ordinary programs, read `process.env`, and listen on `PORT` can be listed in the section; the deploy installs and builds each one:
+Services that are ordinary programs, read `process.env`, and listen on `PORT` can be listed in the section as an object; the deploy installs and builds each one. The project's region then comes from `PRISMA_REGION`:
 
 ```ts
 // prisma.config.ts
@@ -41,7 +41,7 @@ export default definePrismaConfig({
 });
 ```
 
-Each service reads every service's URL as `<KEY>_URL` (`API_URL`). `prismaPostgres()` and `bucket()` entries from the same import add a database (`DATABASE_URL` for the key `database`) or a bucket per environment. The installed `prisma-composer-core-concepts` skill has the details and the move to code. A server that imports a file from outside its `dir` stops the deploy; move the file into the folder.
+Each service reads every service's URL as `<KEY>_URL` (`API_URL`). `prismaPostgres()` and `bucket()` entries from the same import add a database (`DATABASE_URL` for the key `database`) or a bucket per environment. The installed `prisma-composer-core-concepts` skill has the details and the move to code (`config()` given a function, which you build yourself). A server that imports a file from outside its `dir` stops the deploy; move the file into the folder.
 
 ## The Four Files
 
@@ -163,7 +163,7 @@ const { db } = service.load();
 const sql = new SQL({ url: db.url, max: 1, idleTimeout: 10 });
 ```
 
-- `rawPostgres()` comes from the package root and delivers `{ url }`. You own the client and the schema; the deploy runs no migrations for it.
+- `rawPostgres()` comes from the package root and delivers `{ url }`. You own the client and the schema; the deploy migrates it only when you pass `migrate` (a command it runs on your machine after the database exists, with `dir` and `module: import.meta.url`).
 - `postgres(contract)` comes from `@prisma/composer-prisma-cloud/orm`, together with `dataContract`. It delivers `{ url, client }` with a client typed by your Prisma ORM data contract, and the deploy applies the committed `migrations/` before the service starts. Every schema change goes through `prisma contract emit` and `prisma migration plan` first. See [Databases](https://www.prisma.io/docs/composer/databases).
 - `postgres` is not exported from the package root in 0.28.0, and `postgres()` with no argument does not declare a plain database. Use `rawPostgres()` for that.
 - Each environment gets its own new databases. Production data is never copied.

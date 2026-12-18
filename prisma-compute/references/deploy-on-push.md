@@ -100,7 +100,7 @@ Inputs (from `action.yml` in v1.13.1, the first release that reads Composer 0.45
 | `name` | auto | Single-app mode only: the name to deploy under, else `name` in `package.json`, else the folder name |
 | `environment` | derived | Empty: the default branch is production, other branches become an environment of the same name. `stage` is its deprecated older name |
 | `working-directory` | `.` | For monorepos |
-| `prisma-version` | empty | Used only when the repository has no `prisma` dev dependency; otherwise the installed version deploys. In Composer mode an empty value then refuses to deploy, because `prisma` must match the app's Composer version; single-app mode runs the newest |
+| `prisma-version` | empty | Composer mode: used only when the repository has no `prisma` dev dependency, and empty then refuses to deploy. Single-app mode: always runs this version, else the newest, except that a repository with a `prisma.config.ts` and its own `prisma` runs its own when this is empty. Set an exact version |
 | `mode` | `deploy` | `destroy` was not verified against the current CLI; try it on a throwaway environment first |
 
 Outputs: `outcome` (`succeeded`, `failed`, `skipped-no-credential`), `url` (root service), `urls` (JSON map of service address to URL), `build-id`, `report-path`. Repositories that are not connected can pass `PRISMA_SERVICE_TOKEN` from a secret in the step's `env`; an explicit token wins over OIDC.
