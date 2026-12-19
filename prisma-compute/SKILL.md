@@ -4,7 +4,7 @@ description: Deploy and operate apps on Prisma Compute with the Prisma 8 CLI. Us
 license: MIT
 metadata:
   author: prisma
-  version: "3.1.0"
+  version: "3.1.1"
 ---
 
 # Prisma Compute
@@ -98,7 +98,7 @@ A repository with `prisma.compute.ts` or a `compute:deploy` script was set up fo
 - `runtime-bun` - Composer services run on Bun. By default (`dependencies: "bundled"`) a Composer deploy ships only the build output, never the project's `node_modules`, so the build must inline every dependency except runtime built-ins. A build that leaves packages as imports (`tsc`, Astro's Node adapter) sets `dependencies: "external"` on `node()`. A deploy without Composer uploads the files and `node_modules` packages the start command loads.
 - `runtime-first-byte-60s` - A request that sends no bytes for 60 seconds gets `504 Gateway Time-out` and is cancelled. Respond first, then continue under `waitUntil` or from a queue.
 - `runtime-sleep` - Idle instances are snapshotted and resumed. Timers and floating promises can stall. `waitUntil` and `KeepAwakeGuard` from `@prisma/compute` keep an instance awake on a best-effort basis; they do not make work durable.
-- `runtime-no-websockets` - WebSocket servers are not supported.
+- `runtime-websockets` - WebSocket servers run on Prisma Compute. Compute closes a connection after 60 seconds without traffic. Send a heartbeat more often than that, for example every 25 seconds. While any WebSocket is open, the instance stays awake and is billed for memory. Redeploys drop connections, so clients must reconnect.
 
 ### 4. Deploy (HIGH)
 
@@ -166,7 +166,7 @@ A repository with `prisma.compute.ts` or a `compute:deploy` script was set up fo
 - [`deploy-cli-and-ci.md`](references/deploy-cli-and-ci.md): `prisma deploy`, environments, credentials, output, CI, teardown
 - [`app-composer-setup.md`](references/app-composer-setup.md): when to use Composer, the minimum declaration, region, databases, config and secrets, porting from `prisma.compute.ts`
 - [`app-framework-builds.md`](references/app-framework-builds.md): build output and `build:` adapter per framework in a Composer app
-- [`runtime-requirements.md`](references/runtime-requirements.md): Bun, host and port, 60-second first byte, sleep, keep-awake, regions
+- [`runtime-requirements.md`](references/runtime-requirements.md): Bun, host and port, 60-second first byte, WebSocket heartbeats and billing, sleep, keep-awake, regions
 - [`ops-services-and-config.md`](references/ops-services-and-config.md): services, versions, logs, builds, domains, env vars, databases, buckets
 - [`debug-deploy-failures.md`](references/debug-deploy-failures.md): symptoms, causes, and fixes
 - [`automation-create-prisma.md`](references/automation-create-prisma.md): scaffolding a new Composer app
