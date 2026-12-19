@@ -68,9 +68,16 @@ process.on("unhandledRejection", (err) => console.error("unhandledRejection", er
 
 A call into a sleeping service can get `ECONNRESET` during the cold start; retry it. The generated Composer RPC client already does.
 
+## WebSocket Servers
+
+WebSocket servers run on Prisma Compute. Handle the HTTP upgrade on the same server that listens on `PORT`, for example at `/ws`. A single Node.js service using `ws` can deploy without a Composer configuration.
+
+- Compute closes a connection after 60 seconds without traffic. Most WebSocket libraries handle heartbeats by default. Check that yours sends one more often than that, or send a server ping every 25 seconds. Ping frames count as traffic.
+- While any WebSocket connection is open, the instance stays awake and is billed for memory.
+- A redeploy drops open connections. Have clients reconnect and restore their subscriptions.
+
 ## Limits
 
-- No WebSocket servers.
 - No persistent filesystem.
 - No multi-region deployments. Each service runs in one region, and a deploy uses the project's region, fixed when the first deploy creates the project: `us-east-1`, `us-west-1`, `eu-west-3`, `eu-central-1`, `ap-northeast-1`, or `ap-southeast-1`.
 - A deployed `/rpc/<method>` of a Composer contract returns `401` to anything except the services wired to it. That is the service-key check, not a broken deploy.
