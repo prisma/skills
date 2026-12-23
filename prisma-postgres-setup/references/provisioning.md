@@ -29,15 +29,37 @@ For server-to-server API access, use a workspace service token from the user's s
 
 ## Temporary databases with create-db
 
-Use `create-db` when the user needs a working database now and has no connection or Prisma account. The database is deleted automatically at the deletion time printed in the output unless it is claimed, and `--ttl` can only make that time sooner. Claim it through the returned claim URL **before that time** to keep it; claiming requires a Prisma account. See the [documented lifecycle](https://www.prisma.io/docs/postgres/npx-create-db#claiming-your-database).
+Use `create-db` when the user needs a working database now and has no connection or Prisma account. The database is deleted automatically at the UTC deletion time printed in the output unless it is claimed, and `--ttl` can only make that time sooner. Claim it through the returned claim URL **before that time** to keep it; claiming requires a Prisma account. See the [documented lifecycle](https://www.prisma.io/docs/postgres/npx-create-db#claiming-your-database).
 
 Inspect the current commands when selecting a region or a non-default lifetime:
 
 ```bash
 npx create-db@latest create --help
 npx create-db@latest regions --help
+npx create-db@latest status --help
 ```
 
-Choose a supported region and lifetime. Store the connection string and claim URL privately, outside source code and shared logs. Then give the user the claim URL itself and the expiry from the returned lifecycle information: the database is deleted unless they open that URL and claim it. Do not promise persistence until claiming is complete. Avoid flags that print credentials into shared output.
+Choose a supported region and lifetime. Store the connection strings and claim URL privately, outside source code and shared logs. `--env <file>` writes them for you: `DATABASE_URL`, `DATABASE_URL_POOLED`, `CLAIM_URL` and `DATABASE_EXPIRES_AT` (the UTC deletion time). Avoid flags that print credentials into shared output.
 
-For programmatic provisioning, the `create-db` package exposes `create()` and `regions()`. Check the installed types, handle success and error results, and store returned connection/claim information without logging it. See the [create-db documentation](https://www.prisma.io/docs/postgres/npx-create-db).
+The command returns two connection strings:
+
+| Connection string | Use it for                           | `--env` key           | `--json` field           |
+| ----------------- | ------------------------------------ | --------------------- | ------------------------ |
+| Pooled            | The running app                      | `DATABASE_URL_POOLED` | `pooledConnectionString` |
+| Direct            | Migrations, Prisma Studio, `pg_dump` | `DATABASE_URL`        | `connectionString`       |
+
+- The plain output prints the pooled one after `Pooled (use in your app):`. `--quiet` and `--copy` give only the direct one.
+- The pooler runs in transaction mode, so work that needs one session, such as `LISTEN`/`NOTIFY`, uses the direct string.
+- If the service returns no direct endpoint, `DATABASE_URL` and `connectionString` hold the pooled string. If it returns no pooled string next to the direct one, the pooled field, key and line are absent: use `DATABASE_URL` for the app too. `--env` then leaves a `DATABASE_URL_POOLED` already in the file unchanged and says so on stderr. That value belongs to another database; do not use it.
+
+Give the user the claim URL itself and the exact UTC deletion time: the database is deleted unless they open that URL and claim it. Do not promise persistence until claiming is complete.
+
+After `--env`, check the claim link and the time left again before your final reply, and repeat both to the user:
+
+```bash
+npx create-db@latest status
+```
+
+It reads `CLAIM_URL` from `.env`; pass `--env <file>` for another file. It never prints `DATABASE_URL`, and `--json` adds `remainingSeconds`. Exit code 0 does not prove the state was checked: with a `status_check_failed` warning, the link and time come from the file. Exit code 1 with `no_claim_url` means there is no env file or no usable `CLAIM_URL` in it: pass the right file, and do not create another database.
+
+For programmatic provisioning, the `create-db` package exposes `create()` and `regions()`. `create()` returns the same two strings as `--json`. Check the installed types, handle success and error results, and store returned connection/claim information without logging it. See the [create-db documentation](https://www.prisma.io/docs/postgres/npx-create-db).
