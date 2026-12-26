@@ -47,8 +47,8 @@ Queries start at `db.orm.public.<Model>`. For anything not listed here, follow t
 | `findUnique` on an `@unique` or `@@unique` field | `.where({...}).first()` |
 | `findUniqueOrThrow`, `findFirstOrThrow` | `.where({...}).firstOrThrow()`, which throws `RUNTIME.NO_ROWS`, not `P2025` |
 | `take: n`, `skip: n` | `.limit(n)`, `.offset(n)`, always after an `.orderBy(...)` (see below) |
-| `cursor: { id }, skip: 1, take: n` | `.orderBy((m) => m.id.asc()).cursor({ id }).limit(n)`, without the `skip`: `cursor` leaves its own row out |
-| `cursor: { id }, take: n`, without `skip: 1` | `.where((m) => m.id.gte(id)).orderBy((m) => m.id.asc()).limit(n)`: the old page began with the cursor's own row, which `cursor` would leave out. This is right only when the query sorts by the cursor field alone. With any other sort, read the cursor's row first and put it before a `.cursor(...)` page of `n - 1` rows |
+| `cursor: { id }, skip: 1, take: n` | `.orderBy((m) => m.id.asc()).cursor({ id }).limit(n)`, without the `skip`: `cursor` leaves its own row out. Keep the old query's `orderBy`; ascending by primary key is right only if it had none |
+| `cursor: { id }, take: n`, without `skip: 1` | `.where((m) => m.id.gte(id)).orderBy((m) => m.id.asc()).limit(n)` for an ascending sort, `.where((m) => m.id.lte(id)).orderBy((m) => m.id.desc()).limit(n)` for a descending one: the old page began with the cursor's own row, which `cursor` would leave out. This is right only when the query sorts by the cursor field alone. With another sort whose fields are all required, read the cursor's row first and put it before a `.cursor(...)` page of `n - 1` rows |
 | `update({ where, data })` | `.where({...}).updateFirst({...})`: `null` when no row matches, no error (see below) |
 | `delete({ where })` | `.where({...}).deleteFirst()`: `null` when no row matches, no error (see below) |
 | `create({ data: { ..., votes: { create: {...} } } })` | `.create({ ..., votes: (v) => v.create([{...}]) })` |
@@ -85,7 +85,7 @@ This file is for `@prisma/orm-postgres` 8.0.1; with another version, the synced 
 
 ### No error, another result
 
-1. **Order of a limited list.** With `take` or `skip` and no `orderBy`, 6/7 returned rows in primary key order, also for a relation in `include`. Prisma 8 adds no order, so pages repeat or miss rows. Order by the primary key wherever you write `.limit(...)` or `.offset(...)`:
+1. **Order of a limited list.** With `take` or `skip` and no `orderBy`, 6/7 returned rows in primary key order, also for a relation in `include`. Prisma 8 adds no order, so pages repeat or miss rows. Wherever you write `.limit(...)` or `.offset(...)`, keep the old query's `orderBy`, and if it had none, order by the primary key:
 
    ```typescript
    const page = await db.orm.public.User.orderBy((u) => u.id.asc()).offset(20).limit(10).all();
@@ -129,7 +129,7 @@ This file is for `@prisma/orm-postgres` 8.0.1; with another version, the synced 
 
 ### The query now fails
 
-1. **Negative `take`.** It read from the end. `.limit(-10)` throws `ORM.ARGUMENT_INVALID`. Reverse the order, then the rows:
+1. **Negative `take`.** It read from the end. `.limit(-10)` throws `ORM.ARGUMENT_INVALID`. Reverse every sort of the old query, then the rows. For a query sorted by `id` ascending, or not at all:
 
    ```typescript
    const last = await db.orm.public.User.orderBy((u) => u.id.desc()).limit(10).all();
@@ -174,7 +174,9 @@ This file is for `@prisma/orm-postgres` 8.0.1; with another version, the synced 
 
 ### Check request bodies before a query
 
-On PostgreSQL, 8.0.1 does not yet refuse a value of the wrong type at run time. A number, boolean or object passed for a `String` field is stored as text, and `"1"` is accepted for an `Int`, where 6/7 threw. The types catch this only where the value is typed. Check each request body with the validator the app already uses before its values reach a query.
+On PostgreSQL, 8.0.1 does not yet refuse a value of the wrong type at run time. A number, boolean or object passed for a `String` field is stored as text, and `"1"` is accepted for an `Int`, where 6/7 threw. The types catch this only where the value is typed. Check each request body with the validator the app already uses before its values reach a query. Without a validator, a check of the type each field needs is enough; don't rebuild the input rules of 6/7.
+
+A request body could also reach 6/7 as an operator object, such as `{ "increment": 1 }` or `{ "set": 5 }`. Refuse these, unless the app's own code or documentation uses them, and tell the user that they are now refused.
 
 ## Bad
 

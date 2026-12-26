@@ -90,7 +90,8 @@ with `P1001` and `host: "base"`. And only the build output (`dist/`) ships, so a
 loads from outside it is missing at runtime.
 
 The app must be on Prisma 8 first. A Prisma ORM 6 or 7 app upgrades with the
-`prisma-postgres-upgrade` skill, then comes back here.
+`prisma-postgres-upgrade` skill to 8.0.1, then follows the
+[Compute guide](https://www.prisma.io/docs/guides/compute/deploy-existing-app) for the Composer route.
 
 Fixes 1 to 3 and 5 work around gaps in setup pull requests, which the Console is fixing. Read
 what the pull request already contains first, and only change what it gets wrong.
@@ -107,7 +108,7 @@ This route was verified with Composer `0.34.0` and `@prisma/orm-postgres` `8.0.0
 
 `entry` in the section and `--entry` came with Composer 0.35.0. On the 0.34.0 route, check `npx prisma deploy --help`: if it rejects them, leave `entry` out of the section and pass the module as an argument (`npx prisma deploy module.mjs`, `npx prisma dev module.mjs`).
 
-Moving such an app to current releases (`prisma` 8.0.0-rc.45, Composer 0.45.0, ORM 8.0.0-rc.29) is an upgrade: follow the ORM's upgrade guides in the synced `prisma-8` skill, then the "Upgrading from Composer ..." notes in the synced `prisma-composer-core-concepts` skill. On those releases the section is named `deploy` (`composer` still works), the root is `appRoot()`, `envSecret()` is replaced by `variable.secret()`, and values are set with `project variable add`. Composer 0.45.0 also gives each service Composer's own `DATABASE_URL`: an environment that set its own value moves to Composer's database, which starts empty, so move the data first.
+Moving such an app to 8.0.1 is an upgrade in two steps. The first goes to `prisma` 8.0.0-rc.45, Composer 0.45.0 and ORM 8.0.0-rc.29; the second is [Upgrading to Prisma ORM 8.0.1](https://www.prisma.io/docs/composer/deploying#upgrading-to-prisma-orm-801). For the first, follow the ORM's upgrade guides in the synced `prisma-8` skill, then the "Upgrading from Composer ..." notes in the synced `prisma-composer-core-concepts` skill. On the releases of the first step the section is named `deploy` (`composer` still works), the root is `appRoot()`, `envSecret()` is replaced by `variable.secret()`, and values are set with `project variable add`. Composer 0.45.0 also gives each service Composer's own `DATABASE_URL`: an environment that set its own value moves to Composer's database, which starts empty, so move the data first.
 
 ### What the setup pull request adds
 

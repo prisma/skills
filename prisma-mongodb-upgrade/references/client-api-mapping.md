@@ -42,7 +42,7 @@ Measured on `@prisma/orm-mongo` 8.0.1-ea.0. Go through both lists for every quer
 
 ### No error, another result
 
-1. **Order of a limited list.** With `take` or `skip` and no `orderBy`, v6 returned documents in `_id` order, also for a relation in `include`. Prisma 8 adds no order, so pages repeat or miss documents. Order by `id` wherever you write `.limit(...)` or `.offset(...)`. `.include(...)` takes only the relation name, so read a limited related list with its own query:
+1. **Order of a limited list.** With `take` or `skip` and no `orderBy`, v6 returned documents in `_id` order, also for a relation in `include`. Prisma 8 adds no order, so pages repeat or miss documents. Wherever you write `.limit(...)` or `.offset(...)`, keep the old query's `orderBy`, and if it had none, order by `id`. `.include(...)` takes only the relation name, so read a limited related list with its own query:
 
    ```typescript
    const page = await db.orm.users.orderBy({ id: 1 }).offset(20).limit(10).all();
@@ -65,7 +65,7 @@ Measured on `@prisma/orm-mongo` 8.0.1-ea.0. Go through both lists for every quer
 
 ### The query now fails
 
-1. **Negative `take`.** It read from the end. `.limit(-10)` throws `ORM.ARGUMENT_INVALID`. Reverse the order, then the documents:
+1. **Negative `take`.** It read from the end. `.limit(-10)` throws `ORM.ARGUMENT_INVALID`. Reverse every sort of the old query, then the documents. For a query sorted by `id` ascending, or not at all:
 
    ```typescript
    const last = await db.orm.users.orderBy({ id: -1 }).limit(10).all();
