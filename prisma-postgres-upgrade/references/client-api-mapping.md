@@ -48,7 +48,7 @@ Queries start at `db.orm.public.<Model>`. For anything not listed here, follow t
 | `findUniqueOrThrow`, `findFirstOrThrow` | `.where({...}).firstOrThrow()`, which throws `RUNTIME.NO_ROWS`, not `P2025` |
 | `take: n`, `skip: n` | `.limit(n)`, `.offset(n)`, always after an `.orderBy(...)` (see below) |
 | `cursor: { id }, skip: 1, take: n` | `.orderBy((m) => m.id.asc()).cursor({ id }).limit(n)`, without the `skip`: `cursor` leaves its own row out |
-| `cursor: { id }, take: n`, without `skip: 1` | `.where((m) => m.id.gte(id)).orderBy((m) => m.id.asc()).limit(n)`: the old page began with the cursor's own row, which `cursor` would leave out |
+| `cursor: { id }, take: n`, without `skip: 1` | `.where((m) => m.id.gte(id)).orderBy((m) => m.id.asc()).limit(n)`: the old page began with the cursor's own row, which `cursor` would leave out. This is right only when the query sorts by the cursor field alone. With any other sort, read the cursor's row first and put it before a `.cursor(...)` page of `n - 1` rows |
 | `update({ where, data })` | `.where({...}).updateFirst({...})`: `null` when no row matches, no error (see below) |
 | `delete({ where })` | `.where({...}).deleteFirst()`: `null` when no row matches, no error (see below) |
 | `create({ data: { ..., votes: { create: {...} } } })` | `.create({ ..., votes: (v) => v.create([{...}]) })` |
@@ -106,7 +106,7 @@ This file is for `@prisma/orm-postgres` 8.0.1; with another version, the synced 
 
 3. **Error codes.** No error has a `P2002`, `P2025` or other `P` code, so `error.code === "P2002"` compiles and never matches. Search for `P2`, also in `.js` files, and rewrite each check. A unique violation has `sqlState` `"23505"`; `P2025` from `update` or `delete` is the `null` above, from `findUniqueOrThrow` and `findFirstOrThrow` it is the `code` `"RUNTIME.NO_ROWS"` of `firstOrThrow()`, and from `connect` the `code` `"ORM.RELATION_ROW_MISSING"`. `P2003`, a foreign key violation, is `sqlState` `"23503"` or `"23001"`: PostgreSQL 18 uses the second when `onDelete: Restrict` or `onUpdate: Restrict` blocks a delete or update, and `Restrict` is Prisma's default for deleting a row that a required relation points to. Check both.
 
-   A handler that reads `error.meta.target` to say which value was taken throws, because there is no `meta`. Use `error.constraint`, which is the name of the unique index, such as `"User_email_key"`, and not a list of fields.
+   A handler that reads `error.meta`, for example to say which value was taken, breaks, because there is no `meta`. Use `error.constraint`, which is the name of the unique index, such as `"User_email_key"`, and not a list of fields.
 
    ```typescript
    const isDuplicate = (error: unknown) =>

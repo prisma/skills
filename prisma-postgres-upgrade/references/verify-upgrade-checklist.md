@@ -38,7 +38,7 @@ change. Checks the agent writes for itself prove only what the agent expected.
    behaves differently (`client-api-mapping.md` has the fix for each):
    - `.limit(` or `.offset(` without `.orderBy(`, also inside an `.include(` callback
    - `updateFirst(` or `deleteFirst(` whose result is not checked for `null`
-   - `P2002`, `P2025` or another `P` code, and `meta.target`, also in `.js` files and error middleware
+   - `P2002`, `P2025` or another `P` code, and `error.meta`, also in `.js` files and error middleware
    - `.limit(` or `.offset(` with a value that can be negative, a fraction or `NaN`
    - a filter value that can be `undefined`, above all one typed `any`, such as from `req.query`
    - a `.limit(`, `.offset(` or `.cursor(` value that can be `undefined`

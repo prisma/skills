@@ -113,7 +113,7 @@ The agent cannot do these; stop and ask:
 ## Verified against
 
 - The whole path, on `prisma` and `@prisma/orm-postgres` 8.0.1: a small Prisma ORM 6.19 app (Express 4, EJS, `tsc`, CommonJS) on Node.js 24 and PostgreSQL 18, by the author of this text. Type check, build and `prisma db verify` passed, and every route gave the same status and data before and after, apart from the order of the keys and the `@db.Date` form named in `client-api-mapping`.
-- The query rewrite only: a fresh agent rewrote one Express file from Prisma ORM 7 to 8.0.1 with an earlier draft of this skill and kept the 404 and 409 answers, the rollback, the page order and the time limit. Its code was read, not run.
+- The same path by an agent without context, which got this skill and the request "Upgrade this app from Prisma ORM 7 to Prisma 8": a small Express app on Prisma ORM 7.10.1 (one server file with eight routes) and PostgreSQL 18. Type check, build and `prisma db verify` passed, and 22 requests to the old and the new app gave the same status and data, apart from the order of the keys.
 - The differences in `client-api-mapping`: measured with Prisma ORM 7.10.1 and `@prisma/orm-postgres` 8.0.1 on the same data in PostgreSQL 18.
 
 ## Hand-off rule
