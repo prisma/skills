@@ -136,7 +136,7 @@ This file is for `@prisma/orm-postgres` 8.0.1; with another version, the synced 
 
    If the old query had no `skip: 1`, put `last` before a page with one row less.
 
-   If a sort field is optional, don't use `.cursor(...)`: on 8.0.1 it leaves out the rows where that field is `null`. Page with `.limit(...)` and `.offset(...)` in the same sort. The caller then sends an offset instead of the last id, so tell the user.
+   Don't use `.cursor(...)` on an optional sort field: on 8.0.1 it leaves out the rows where that field is `null`. Don't use it either on a `@db.Timestamptz(6)` or `@db.Timestamp(6)` sort field, or one without a precision, such as `@db.Timestamptz`, if its values have microseconds: a `Date` holds milliseconds, so the page loses or repeats rows. A plain `DateTime` is not affected. In both cases, page with `.limit(...)` and `.offset(...)` in the same sort. The caller then sends an offset instead of the last id, so tell the user.
 6. **A `cursor` whose row was deleted.** 6/7 returned an empty page. Prisma 8 returns the rows after the cursor's values, which most apps want. If the app relies on the empty page, look the row up first.
 7. **Transaction time limit.** 6/7 ended an interactive transaction after 5 seconds. Prisma 8 has no limit. Pass the old `timeout`, or the old default: `db.transaction(async (tx) => { ... }, { timeout: 5000 })`. For every transaction, set `transactionOptions: { timeout: 5000 }` in `postgres({ ... })`.
 8. **`_sum` of a `BigInt` field.** It was a `bigint`. `sum` gives a `number`, and throws when the total is too large for one. Use `.aggregate((a) => ({ total: a.sumBigInt("big") }))`.

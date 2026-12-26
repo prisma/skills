@@ -45,7 +45,7 @@ change. Checks the agent writes for itself prove only what the agent expected.
    - `null` where the old code wrote `Prisma.JsonNull`, above all in a required field, and `.sum(` on a `BigInt` field
    - a `@db.Date`, `@db.Time` or `@db.Timetz` field in a JSON response
    - `.cursor(` followed by an `.offset(1)` left over from `skip: 1`, and `.cursor(` where the old query had no `skip: 1`
-   - `.cursor(` on a sort that doesn't end with the primary key, or that has an optional field
+   - `.cursor(` on a sort that doesn't end with the primary key, or that has an optional field or one with microseconds
    - `db.transaction(` without a `timeout`, unless the client sets `transactionOptions`
    - values from a request body that reach a query unchecked, dates and decimals above all,
      and `new Date(`, `new BigNumber(` or `Math.trunc(` around a value that can be `null` or missing
