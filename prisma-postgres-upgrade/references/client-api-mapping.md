@@ -47,8 +47,8 @@ Queries start at `db.orm.public.<Model>`. For anything not listed here, follow t
 | `findUnique` on an `@unique` or `@@unique` field | `.where({...}).first()` |
 | `findUniqueOrThrow`, `findFirstOrThrow` | `.where({...}).firstOrThrow()`, which throws `RUNTIME.NO_ROWS`, not `P2025` |
 | `take: n`, `skip: n` | `.limit(n)`, `.offset(n)`, always after an `.orderBy(...)` (see below) |
-| `cursor: { id }, skip: 1, take: n` | `.orderBy((m) => m.id.asc()).cursor({ id }).limit(n)`, without the `skip`: `cursor` leaves its own row out. Keep the old query's `orderBy`; ascending by primary key is right only if it had none |
-| `cursor: { id }, take: n`, without `skip: 1` | `.where((m) => m.id.gte(id)).orderBy((m) => m.id.asc()).limit(n)` for an ascending sort, `.where((m) => m.id.lte(id)).orderBy((m) => m.id.desc()).limit(n)` for a descending one: the old page began with the cursor's own row, which `cursor` would leave out. This is right only when the query sorts by the cursor field alone. With another sort whose fields are all required, read the cursor's row first and put it before a `.cursor(...)` page of `n - 1` rows |
+| `cursor: { id }, skip: 1, take: n` | `.orderBy((m) => m.id.asc()).cursor({ id }).limit(n)`, without the `skip`: `cursor` leaves its own row out. Only for a sort by `id`, in the old direction, or an old query without `orderBy`; for any other sort, see below |
+| `cursor: { id }, take: n`, without `skip: 1` | `.where((m) => m.id.gte(id)).orderBy((m) => m.id.asc()).limit(n)` for an ascending sort, `.where((m) => m.id.lte(id)).orderBy((m) => m.id.desc()).limit(n)` for a descending one: the old page began with the cursor's own row, which `cursor` would leave out. For a sort by anything else than `id`, see below |
 | `update({ where, data })` | `.where({...}).updateFirst({...})`: `null` when no row matches, no error (see below) |
 | `delete({ where })` | `.where({...}).deleteFirst()`: `null` when no row matches, no error (see below) |
 | `create({ data: { ..., votes: { create: {...} } } })` | `.create({ ..., votes: (v) => v.create([{...}]) })` |
@@ -123,9 +123,23 @@ This file is for `@prisma/orm-postgres` 8.0.1; with another version, the synced 
 
    `create` takes no callback: create the row with another value, such as `{}`, and run this update in the same transaction.
 
-5. **A `cursor` whose row was deleted.** 6/7 returned an empty page. Prisma 8 returns the rows after the cursor's values, which most apps want. If the app relies on the empty page, look the row up first.
-6. **Transaction time limit.** 6/7 ended an interactive transaction after 5 seconds. Prisma 8 has no limit. Pass the old `timeout`, or the old default: `db.transaction(async (tx) => { ... }, { timeout: 5000 })`. For every transaction, set `transactionOptions: { timeout: 5000 }` in `postgres({ ... })`.
-7. **`_sum` of a `BigInt` field.** It was a `bigint`. `sum` gives a `number`, and throws when the total is too large for one. Use `.aggregate((a) => ({ total: a.sumBigInt("big") }))`.
+5. **A `cursor` with a sort other than the primary key.** 6/7 looked up the cursor's row and paged from it in any sort. Prisma 8 compares the values you give it with the sort fields, so `.cursor({ id })` throws `ORM.CURSOR_VALUE_MISSING`, and a cursor on `createdAt` alone loses the rows with the same `createdAt`, without an error. End the sort with the primary key, also on the first page, and give the cursor a value for every sort field:
+
+   ```typescript
+   const last = await db.orm.public.User.first({ id: lastId });
+   const page = last === null ? [] : await db.orm.public.User
+     .orderBy([(u) => u.createdAt.desc(), (u) => u.id.asc()])
+     .cursor({ createdAt: last.createdAt, id: last.id })
+     .limit(20)
+     .all();
+   ```
+
+   If the old query had no `skip: 1`, put `last` before a page with one row less.
+
+   If a sort field is optional, don't use `.cursor(...)`: on 8.0.1 it leaves out the rows where that field is `null`. Page with `.limit(...)` and `.offset(...)` in the same sort. The caller then sends an offset instead of the last id, so tell the user.
+6. **A `cursor` whose row was deleted.** 6/7 returned an empty page. Prisma 8 returns the rows after the cursor's values, which most apps want. If the app relies on the empty page, look the row up first.
+7. **Transaction time limit.** 6/7 ended an interactive transaction after 5 seconds. Prisma 8 has no limit. Pass the old `timeout`, or the old default: `db.transaction(async (tx) => { ... }, { timeout: 5000 })`. For every transaction, set `transactionOptions: { timeout: 5000 }` in `postgres({ ... })`.
+8. **`_sum` of a `BigInt` field.** It was a `bigint`. `sum` gives a `number`, and throws when the total is too large for one. Use `.aggregate((a) => ({ total: a.sumBigInt("big") }))`.
 
 ### The query now fails
 
