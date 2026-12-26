@@ -31,7 +31,7 @@ Keep the `dotenv/config` import unless the app already loads `.env` before this 
 
 In a CommonJS `.ts` file, import the JSON without the `with { type: "json" }` attribute the
 `prisma-8` skill shows: the attribute fails there with TS2856 and is only valid in `.mts` files.
-On Compute, `prisma-compute` replaces this client with `service.load().db.client`.
+On Compute, a Composer app replaces this client with `service.load().db.client`; an app deployed without Composer keeps it.
 
 ## Old call to new call
 
@@ -47,7 +47,8 @@ Queries start at `db.orm.public.<Model>`. For anything not listed here, follow t
 | `findUnique` on an `@unique` or `@@unique` field | `.where({...}).first()` |
 | `findUniqueOrThrow`, `findFirstOrThrow` | `.where({...}).firstOrThrow()`, which throws `RUNTIME.NO_ROWS`, not `P2025` |
 | `take: n`, `skip: n` | `.limit(n)`, `.offset(n)`, always after an `.orderBy(...)` (see below) |
-| `cursor: { id }, skip: 1, take: n` | `.orderBy((m) => m.id.asc()).cursor({ id }).limit(n)`, without the `skip`: `cursor` leaves its own row out. An old query without `skip: 1` returned that row too |
+| `cursor: { id }, skip: 1, take: n` | `.orderBy((m) => m.id.asc()).cursor({ id }).limit(n)`, without the `skip`: `cursor` leaves its own row out |
+| `cursor: { id }, take: n`, without `skip: 1` | `.where((m) => m.id.gte(id)).orderBy((m) => m.id.asc()).limit(n)`: the old page began with the cursor's own row, which `cursor` would leave out |
 | `update({ where, data })` | `.where({...}).updateFirst({...})`: `null` when no row matches, no error (see below) |
 | `delete({ where })` | `.where({...}).deleteFirst()`: `null` when no row matches, no error (see below) |
 | `create({ data: { ..., votes: { create: {...} } } })` | `.create({ ..., votes: (v) => v.create([{...}]) })` |
@@ -103,7 +104,9 @@ This file is for `@prisma/orm-postgres` 8.0.1; with another version, the synced 
    });
    ```
 
-3. **Error codes.** No error has a `P2002`, `P2025` or other `P` code, so `error.code === "P2002"` compiles and never matches. Search for `P2`, also in `.js` files, and rewrite each check. A unique violation has `sqlState` `"23505"`; `P2025` from `update` or `delete` is the `null` above, from `findUniqueOrThrow` and `findFirstOrThrow` it is the `code` `"RUNTIME.NO_ROWS"` of `firstOrThrow()`, and from `connect` the `code` `"ORM.RELATION_ROW_MISSING"`. `P2003`, a foreign key violation, is `sqlState` `"23503"`.
+3. **Error codes.** No error has a `P2002`, `P2025` or other `P` code, so `error.code === "P2002"` compiles and never matches. Search for `P2`, also in `.js` files, and rewrite each check. A unique violation has `sqlState` `"23505"`; `P2025` from `update` or `delete` is the `null` above, from `findUniqueOrThrow` and `findFirstOrThrow` it is the `code` `"RUNTIME.NO_ROWS"` of `firstOrThrow()`, and from `connect` the `code` `"ORM.RELATION_ROW_MISSING"`. `P2003`, a foreign key violation, is `sqlState` `"23503"` or `"23001"`: PostgreSQL 18 uses the second when `onDelete: Restrict` or `onUpdate: Restrict` blocks a delete or update, and `Restrict` is Prisma's default for deleting a row that a required relation points to. Check both.
+
+   A handler that reads `error.meta.target` to say which value was taken throws, because there is no `meta`. Use `error.constraint`, which is the name of the unique index, such as `"User_email_key"`, and not a list of fields.
 
    ```typescript
    const isDuplicate = (error: unknown) =>
@@ -146,7 +149,7 @@ This file is for `@prisma/orm-postgres` 8.0.1; with another version, the synced 
    });
    ```
 
-4. **A filter value that is `undefined`.** 6/7 left that field out of the filter. Prisma 8 throws `ORM.ARGUMENT_INVALID`, and TypeScript reports it only where the type shows `undefined`. Stop before the query when a required value is missing. Put an optional filter in `.with(...)`:
+4. **A filter or paging value that is `undefined`.** 6/7 left that field out of the filter. Prisma 8 throws `ORM.ARGUMENT_INVALID`, and TypeScript reports it only where the type shows `undefined`. Stop before the query when a required value is missing. Put an optional filter in `.with(...)`:
 
    ```typescript
    const users = await db.orm.public.User
@@ -155,7 +158,19 @@ This file is for `@prisma/orm-postgres` 8.0.1; with another version, the synced 
      .all();
    ```
 
-   Never put a required value in `.with(...)` or spread it in, as in `{ ...(id && { id }) }`: when it is missing, the query reaches more rows, and nothing reports it. In the data of a write, `undefined` still leaves the field out. See [Optional filters](https://www.prisma.io/docs/orm/fundamentals/optional-filters).
+   Never put a required value in `.with(...)` or spread it in, as in `{ ...(id && { id }) }`: when it is missing, the query reaches more rows, and nothing reports it. In the data of a write, `undefined` still leaves the field out.
+
+   `undefined` for `take`, `skip` or `cursor` meant "not given" in 6/7. `.limit(undefined)`, `.offset(undefined)` and `.cursor({ id: undefined })` throw, so put optional paging in `.with(...)` too:
+
+   ```typescript
+   const page = await db.orm.public.User
+     .orderBy((u) => u.id.asc())
+     .with((q) => lastId !== undefined && q.cursor({ id: lastId }))
+     .with((q) => take !== undefined && q.limit(take))
+     .all();
+   ```
+
+   See [Optional filters](https://www.prisma.io/docs/orm/fundamentals/optional-filters).
 
 ### Check request bodies before a query
 

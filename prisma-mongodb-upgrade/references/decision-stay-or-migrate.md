@@ -19,14 +19,14 @@ early adopters' feedback — with a deliberate stay on v6 where a hard blocker a
 Prisma 8 side ([supported databases](https://www.prisma.io/docs/orm/supported-databases),
 [6 to 8 MongoDB guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/mongodb)):
 
-- **MongoDB support is Early Access** in `@prisma/orm-mongo`; PostgreSQL is a release
-  candidate.
+- **MongoDB support is Early Access** in `@prisma/orm-mongo`; PostgreSQL is
+  Generally Available.
 - The implementation is not a stub: an ORM client, a typed aggregation-pipeline builder, a
   raw lane, and first-class contract-driven migrations.
 - **Prisma 8 has no MongoDB transaction method yet** — there is no `db.transaction(...)` on
   the MongoDB client. Multi-document atomicity uses the `mongodb` driver's session API on a
   replica set. This skill will be updated when a transaction method ships.
-- Early Access means MongoDB behavior can change between release candidates. Floor:
+- Early Access means MongoDB behavior can change between releases. Floor:
   Node.js 22.18+, TypeScript 5.9+, MongoDB 8.0+, and `mongodb@7`.
 
 Prisma v6 side:
@@ -45,7 +45,7 @@ Run these checks yourself — from the codebase, not by asking the user:
   plan the raw-driver session equivalents before migrating (see `client-api-mapping.md`) —
   or stay on v6 until Prisma 8 adds a MongoDB transaction method.
 - **Check the MongoDB server version** (must be 8.0+ for Prisma 8; v6 tolerated older).
-- **Confirm the team can absorb changes between release candidates.** Someone has to
+- **Confirm the team can absorb changes between releases.** Someone has to
   follow the release notes and update the code. For a production app, confirm the user accepts
   Early Access status before migrating.
 

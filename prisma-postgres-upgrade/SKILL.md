@@ -55,7 +55,7 @@ npm install pg@^8.22.0 @types/pg@^8.20.0 temporal-polyfill dotenv
 
 Every `@prisma/orm-*` package has the same version: `@prisma/orm-postgres` needs the other four, `pg` and `temporal-polyfill` as peers. `dotenv` is for `prisma.config.ts` and the client, because neither the Prisma 8 CLI nor its client loads `.env` itself.
 
-The app needs PostgreSQL 15 or newer, TypeScript 5.9 or newer with `strict`, and Node.js 22.18 or newer on the 22 line, 24.11 or newer on the 24 line, or 26. `prisma dev` refuses Node.js 22.
+The app needs PostgreSQL 15 or newer, TypeScript 5.9 or newer with `strict`, and Node.js 22.18 or newer on the 22 line, 24.11 or newer on the 24 line, or 26 or newer.
 
 ## The path
 

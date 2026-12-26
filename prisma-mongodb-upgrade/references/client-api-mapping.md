@@ -56,7 +56,7 @@ Measured on `@prisma/orm-mongo` 8.0.1-ea.0. Go through both lists for every quer
    if (user === null) throw new Error("User not found");
    ```
 
-3. **Error codes.** No error has a `P2002`, `P2025` or other `P` code, so `error.code === "P2002"` compiles and never matches. Search for `P2`, also in `.js` files, and rewrite each check. A unique violation has the server's `code`, the number `11000`; `P2025` from `update` or `delete` is the `null` above, and from `findUniqueOrThrow` or `findFirstOrThrow` it is the `code` `"RUNTIME.NO_ROWS"` of `firstOrThrow()`. A malformed id, `P2023` in v6, is the `code` `"RUNTIME.ENCODE_FAILED"`. While call sites move one at a time, code that handles errors from both clients keeps the old checks beside the new ones until the last call site has moved.
+3. **Error codes.** No error has a `P2002`, `P2025` or other `P` code, so `error.code === "P2002"` compiles and never matches. Search for `P2`, also in `.js` files, and rewrite each check. A unique violation has the server's `code`, the number `11000`; `P2025` from `update` or `delete` is the `null` above, and from `findUniqueOrThrow` or `findFirstOrThrow` it is the `code` `"RUNTIME.NO_ROWS"` of `firstOrThrow()`. A handler that reads `error.meta.target` to say which value was taken throws, because there is no `meta`. Use `error.keyPattern`, an object whose keys are the fields of the unique index, such as `{ email: 1 }`. A malformed id, `P2023` in v6, is the `code` `"RUNTIME.ENCODE_FAILED"`. While call sites move one at a time, code that handles errors from both clients keeps the old checks beside the new ones until the last call site has moved.
 
    ```typescript
    const isDuplicate = (error: unknown) =>

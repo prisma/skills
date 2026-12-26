@@ -50,7 +50,7 @@ the cutover observable and reversible.
    `.limit(` or `.offset(` with a value that can be negative, a
    fraction or `NaN`, and `.limit(0)`; a filter value that can be `undefined`; `updateFirst(` or
    `deleteFirst(` whose result is not checked for `null`; `P2002`, `P2025` or another `P`
-   code; `new Date(` or `Math.trunc(` around a value that can be `null` or missing; dates and numbers from a request body that reach a query unchecked.
+   code, and `meta.target`; `new Date(` or `Math.trunc(` around a value that can be `null` or missing; dates and numbers from a request body that reach a query unchecked.
 10. **Staged read-only soak:** run the Prisma 8 stack read-only against staging/production data
     alongside v6 and compare outputs before allowing writes. Include a paged list.
 11. **Cutover + rollback:** switch writes to Prisma 8 only after the soak; keep the v6 branch
