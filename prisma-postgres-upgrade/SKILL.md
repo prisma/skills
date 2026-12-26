@@ -92,6 +92,8 @@ When the upgrade is done and the checks pass, deploy with the `prisma-compute` s
 (`references/deploy-existing-app.md`). Compute runs only Prisma 8, so the upgrade has to be
 finished first.
 
+To deploy with Composer, an app on 8.0.1 needs `@prisma/composer` and `@prisma/composer-prisma-cloud` 0.47.0. The Composer route in `deploy-existing-app.md` is written for 0.34.0, so follow the [Compute guide](https://www.prisma.io/docs/guides/compute/deploy-existing-app) for that part. The route without Composer is not affected.
+
 ## What the user does
 
 The agent cannot do these; stop and ask:

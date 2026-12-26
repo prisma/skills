@@ -70,7 +70,13 @@ What has no Prisma 8 form yet, such as `increment` in an update, is listed in
   (`.ejs`, `.hbs`, `.pug`) and plain `.js` files for `_count.`, enum imports, and date methods
   such as `.toISOString()` on `@db.Date`, `@db.Time` and `@db.Timetz` fields, which now read as strings, and
   change them with the queries.
-- **A JSON response changes with a `@db.Date` field.** It holds `"2026-01-02"` where 6/7 sent `"2026-01-02T00:00:00.000Z"`. If clients read the old form, send `day === null ? null : new Date(day)`.
+- **A JSON response changes with a `@db.Date`, `@db.Time` or `@db.Timetz` field.** It holds `"2026-01-02"`, `"10:00:00"` or `"10:00:00+02:00"`. 6/7 sent `"2026-01-02T00:00:00.000Z"` for the date and `"1970-01-01T10:00:00.000Z"` for both times, without the offset. If clients read the old form, convert each value that is not `null`, by its type. `new Date("10:00:00")` is an invalid date, which JSON turns into `null` without an error.
+
+  ```typescript
+  const oldDate = (day: string) => new Date(day);
+  const oldTime = (time: string) => new Date(`1970-01-01T${time}Z`);
+  const oldTimetz = (time: string) => oldTime(time.replace(/(Z|[+-][\d:]+)$/, ""));
+  ```
 
 ## Queries that compile and behave differently
 
