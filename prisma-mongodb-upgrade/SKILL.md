@@ -4,7 +4,7 @@ description: Decision and migration guide for Prisma ORM MongoDB projects on v6,
 license: MIT
 metadata:
   author: prisma
-  version: "0.2.1"
+  version: "0.3.0"
 ---
 
 # Prisma MongoDB Upgrade Path
@@ -71,7 +71,7 @@ Note: this section will be updated when Prisma 8 adds a MongoDB transaction meth
 |-----------|----------------|
 | `references/decision-stay-or-migrate.md` | The full decision framing, blocker checks, and stay-hygiene detail |
 | `references/schema-contract-mapping.md` | v6 schema (`mongodb` provider, `@db.ObjectId`, composite types) → Prisma 8 contract concepts |
-| `references/client-api-mapping.md` | v6 client calls → Prisma 8 equivalents, incl. raw escape hatches and transactions — names map, parity does not |
+| `references/client-api-mapping.md` | v6 client calls → Prisma 8 equivalents, incl. raw escape hatches, transactions, and the queries that compile and behave differently — names map, parity does not |
 | `references/migrations-mapping.md` | v6 `db push`-only story → Prisma 8's plan/migrate/verify/sign flow |
 | `references/verify-cutover-checklist.md` | No-data-moves verification: same DB, index parity, staged round-trip before cutover |
 
@@ -81,8 +81,9 @@ Prisma 8 claims in this skill were checked against the
 [Prisma ORM 6 to 8 (MongoDB) guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/mongodb),
 written for `@prisma/orm-mongo` 8.0.0-rc.13, and the `prisma-8` skill in
 [prisma/orm](https://github.com/prisma/orm/tree/main/skills/prisma-8) at commit
-`75c1460515fa2f11971533f6a1dec5dab35d4123`. MongoDB support still changes between release
-candidates: **before acting on any Prisma 8 claim, check the installed version**
+`75c1460515fa2f11971533f6a1dec5dab35d4123`. The changed query results in `client-api-mapping` were
+measured with Prisma ORM 6.19.3 and `@prisma/orm-mongo` 8.0.1-ea.0 on the same data in MongoDB 8.
+MongoDB support still changes between release candidates: **before acting on any Prisma 8 claim, check the installed version**
 (`npm ls @prisma/orm-mongo`) and its synced `prisma-8` skill.
 
 Prisma 8 on MongoDB requires Node.js 22.18+ (24.11+ on the 24 line; 24 recommended),

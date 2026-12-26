@@ -4,7 +4,7 @@ description: Upgrade a PostgreSQL app from Prisma ORM 6 or 7 straight to Prisma 
 license: MIT
 metadata:
   author: prisma
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # Prisma Postgres Upgrade: Prisma ORM 6 or 7 to Prisma 8
@@ -90,7 +90,8 @@ finished first.
 
 The agent cannot do these; stop and ask:
 
-- Decide what to do about a database time zone other than UTC (see `client-api-mapping`).
+- On `@prisma/orm-postgres` before 8.0.0-rc.21, decide what to do about a database time zone
+  other than UTC (see `client-api-mapping`).
 - Sign every other existing database (staging, production) with `npx prisma db sign`. The agent
   has only the local one.
 - Review the change before it ships, especially when the repository has no tests.
@@ -100,7 +101,7 @@ The agent cannot do these; stop and ask:
 | Reference | What it covers |
 |-----------|----------------|
 | `references/adopt-schema-and-migrations.md` | The first `prisma.config.ts`, keeping `schema.prisma` as the contract, CommonJS `tsconfig`, the baseline, retiring the old migration setup |
-| `references/client-api-mapping.md` | The Prisma 8 client, Prisma ORM 6/7 calls to Prisma 8, and the differences that break rewrites |
+| `references/client-api-mapping.md` | The Prisma 8 client, Prisma ORM 6/7 calls to Prisma 8, and the queries that compile and behave differently |
 | `references/verify-upgrade-checklist.md` | Proving the upgrade with the repo's own checks |
 
 ## Verified against
@@ -109,6 +110,9 @@ A Prisma ORM 6.19 app (Express 4, EJS, `tsc`, CommonJS) on PostgreSQL 18, with `
 8.0.0-rc.27 and `@prisma/orm-postgres` 8.0.0-rc.20. Two agents with no context and only these
 skills upgraded it: pages and API output were identical before and after against the same
 database, and `prisma db verify` passed.
+
+The differences in `client-api-mapping` were measured separately, with Prisma ORM 7.10.1 and
+`@prisma/orm-postgres` 8.0.1 on the same data in PostgreSQL 18.
 
 ## Hand-off rule
 

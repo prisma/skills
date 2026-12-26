@@ -45,9 +45,14 @@ the cutover observable and reversible.
 8. **Raw call inventory mapped:** every `$runCommandRaw` / `findRaw` / `aggregateRaw` call
    has an explicit Prisma 8 replacement (`db.raw`, `db.query.rawCommand(...)`, the pipeline
    builder, or the shared `MongoClient`).
-9. **Staged read-only soak:** run the Prisma 8 stack read-only against staging/production data
-   alongside v6 and compare outputs before allowing writes.
-10. **Cutover + rollback:** switch writes to Prisma 8 only after the soak; keep the v6 branch
+9. **Changed results audited:** look in the ported code for what compiles and behaves differently
+   (`client-api-mapping.md` has the fix for each): `.limit(` or `.offset(` without `.orderBy(`;
+   `.limit(` with a value that can be 0, negative, a fraction or `NaN`; `updateFirst(` or
+   `deleteFirst(` whose result is not checked for `null`; `"P2002"`, `"P2025"` or another `P`
+   code; dates and numbers from a request body that reach a query unchecked.
+10. **Staged read-only soak:** run the Prisma 8 stack read-only against staging/production data
+    alongside v6 and compare outputs before allowing writes. Include a paged list.
+11. **Cutover + rollback:** switch writes to Prisma 8 only after the soak; keep the v6 branch
     deployable as the rollback path. Rolling back is a code rollback — the data was never
     moved.
 

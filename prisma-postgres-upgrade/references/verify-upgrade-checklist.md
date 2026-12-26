@@ -22,8 +22,9 @@ change. Checks the agent writes for itself prove only what the agent expected.
 - **Do not invent checks.** Do not write or commit new tests or smoke scripts to stand in for
   missing ones, and do not change existing tests to make them pass.
 - **Comparing pages by hand is fine, and it is not a test.** Requesting a few read-only pages
-  before and after, against the same database, catches templates `tsc` never checks. Report it
-  as a manual comparison, never as test coverage.
+  before and after, against the same database, catches templates `tsc` never checks. Include a
+  paged list and a record that does not exist. Report it as a manual comparison, never as test
+  coverage.
 - **No tests? Say so.** If the repository has no tests, tell the user plainly that the upgrade
   is verified only by type check, build and the app starting, and leave the change for them to
   review before it ships.
@@ -32,16 +33,25 @@ change. Checks the agent writes for itself prove only what the agent expected.
 
 1. **Baseline:** run the type check (`tsc --noEmit` or the repo's script), the build, and the
    test script, then start the app with its own start command and confirm it boots and connects.
-   Record `SHOW timezone` on the database.
+   On `@prisma/orm-postgres` before 8.0.0-rc.21, record `SHOW timezone` on the database.
 2. **After step 4:** same commands, against the same local database. No file imports
-   `@prisma/client` or the generated client.
+   `@prisma/client` or the generated client. Then look in the rewritten code for what compiles and
+   behaves differently (`client-api-mapping.md` has the fix for each):
+   - `.limit(` or `.offset(` without `.orderBy(`, also inside an `.include(` callback
+   - `updateFirst(` or `deleteFirst(` whose result is not checked for `null`
+   - `"P2002"`, `"P2025"` or another `P` code, also in `.js` files and error middleware
+   - `.limit(` with a value that can be negative, a fraction or `NaN`
+   - `null` where the old code wrote `Prisma.JsonNull`, and `.sum(` on a `BigInt` field
+   - `.cursor(` followed by an `.offset(1)` left over from `skip: 1`
+   - `db.transaction(` without a `timeout`
+   - values from a request body that reach a query unchecked, dates and decimals above all
 3. **After step 5:** a fresh install, then the same commands as the baseline, plus
    `npx prisma db verify` against the signed database. Start the app with its own start command
    again.
 4. **Report:** each command, before and after, pass or fail. List what was not verified,
-   including any behavior the tests do not cover, including the rc.20
-   `DateTime` and `now()` notes in `client-api-mapping.md`. If the database's time zone is not
-   UTC, say so first: new rows store a different time than before.
+   including any behavior the tests do not cover, and each place where you did not keep the old
+   behavior. On `@prisma/orm-postgres` before 8.0.0-rc.21, if the database's time zone is not UTC,
+   say so first: new rows store a different time than before.
 
 ## Bad
 
