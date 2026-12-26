@@ -57,7 +57,7 @@ Decision and migration guide for MongoDB projects on Prisma v6, which have no pa
 **Topics covered:**
 - The version landscape (v6 terminal for MongoDB; v7 has no connector; Prisma 8 is the successor path)
 - Stay-on-v6 vs migrate-now decision table with no-go signals
-- Schema/contract, client API, and migrations mapping between v6 and Prisma 8
+- Schema/contract, client API, and migrations mapping between v6 and Prisma 8, with the queries that compile and behave differently
 - No-data-moves cutover verification checklist
 
 ---
@@ -74,7 +74,7 @@ Upgrade a PostgreSQL app from Prisma ORM 6 or 7 straight to Prisma 8 in one pass
 - Exact versions, and why not `@latest` for apps headed to Compute
 - Reading the existing `schema.prisma` with `prisma7Schema(...)`, `contract emit` and `db sign`
 - Prisma 8 owning migrations in `migrations/app/`
-- The Prisma 8 client, query rewrites and the `@prisma/orm-postgres@8.0.0-rc.20` gotchas, including a database time zone other than UTC
+- The Prisma 8 client, query rewrites, and the queries that compile and behave differently, such as a page without `orderBy` or an update of a missing row
 - Verifying with the repository's own checks, before and after
 - Handing Prisma 8 details to the `prisma-8` skill that ships in `@prisma/orm-postgres` (`npx prisma skills sync`)
 

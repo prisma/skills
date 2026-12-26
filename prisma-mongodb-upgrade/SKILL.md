@@ -4,7 +4,7 @@ description: Decision and migration guide for Prisma ORM MongoDB projects on v6,
 license: MIT
 metadata:
   author: prisma
-  version: "0.2.1"
+  version: "0.3.0"
 ---
 
 # Prisma MongoDB Upgrade Path
@@ -12,7 +12,7 @@ metadata:
 MongoDB projects are the one Prisma cohort with no road into Prisma 7: **v6 is the terminal
 classic-ORM major for MongoDB, and v7 never ships a MongoDB connector**. The successor path
 is Prisma 8, where MongoDB support is in [Early Access](https://www.prisma.io/docs/orm/supported-databases)
-while PostgreSQL is a release candidate. The official
+while PostgreSQL is Generally Available. The official
 [Prisma ORM 6 to 8 (MongoDB) guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/mongodb)
 is the source of truth for the migration steps. This skill frames the real decision — migrate to
 Prisma 8 (the encouraged path), or stay on v6 where a hard blocker applies — and carries
@@ -31,7 +31,9 @@ the migration mechanics.
 |---------|----------------|
 | Prisma ORM v6 | Fully supported (`mongodb` provider); latest 6.x is the current stable path; maintenance line |
 | Prisma ORM v7 | **No MongoDB connector — not an option, ever** |
-| Prisma 8 | MongoDB support in **Early Access** through `@prisma/orm-mongo`; still changes between release candidates — the successor path for MongoDB projects |
+| Prisma 8 | MongoDB support in **Early Access** through `@prisma/orm-mongo`; any release may still change it — the successor path for MongoDB projects |
+
+The guide installs `@prisma/orm-mongo` `8.0.1-ea.0` with `prisma` `8.0.1`; this skill's query results were measured on them.
 
 ## The decision, up front
 
@@ -43,7 +45,7 @@ detailed in the references.
 **Staying on the latest v6 remains a legitimate choice where a hard blocker applies** —
 stated plainly: Prisma 8 has no MongoDB transaction method yet (multi-document writes use
 the `mongodb` driver's sessions directly), and MongoDB behavior can still change between
-Prisma 8 release candidates.
+Prisma 8 releases.
 
 ### Decision table
 
@@ -52,7 +54,7 @@ Prisma 8 release candidates.
 | No blockers below apply | Migrate to Prisma 8; run the `verify-cutover-checklist` and share feedback with the Prisma team |
 | Greenfield / prototype / internal tool | Migrate to Prisma 8 |
 | Codebase uses multi-document transactions (`$transaction`) — check with grep, do not ask | Plan raw-driver session equivalents first (see `client-api-mapping`), or stay on v6 until Prisma 8 adds a MongoDB transaction method |
-| Team cannot absorb breaking changes between release candidates | Stay on v6 until MongoDB support leaves Early Access |
+| Team cannot absorb breaking changes between releases | Stay on v6 until MongoDB support leaves Early Access |
 | Risk-averse but interested | Point Prisma 8 at the v6 schema with `prisma6Schema(...)` (see `schema-contract-mapping`), rehearse on a copy (see `verify-cutover-checklist`), then migrate |
 
 Note: this section will be updated when Prisma 8 adds a MongoDB transaction method.
@@ -71,7 +73,7 @@ Note: this section will be updated when Prisma 8 adds a MongoDB transaction meth
 |-----------|----------------|
 | `references/decision-stay-or-migrate.md` | The full decision framing, blocker checks, and stay-hygiene detail |
 | `references/schema-contract-mapping.md` | v6 schema (`mongodb` provider, `@db.ObjectId`, composite types) → Prisma 8 contract concepts |
-| `references/client-api-mapping.md` | v6 client calls → Prisma 8 equivalents, incl. raw escape hatches and transactions — names map, parity does not |
+| `references/client-api-mapping.md` | v6 client calls → Prisma 8 equivalents, incl. raw escape hatches, transactions, and the queries that compile and behave differently — names map, parity does not |
 | `references/migrations-mapping.md` | v6 `db push`-only story → Prisma 8's plan/migrate/verify/sign flow |
 | `references/verify-cutover-checklist.md` | No-data-moves verification: same DB, index parity, staged round-trip before cutover |
 
@@ -81,8 +83,9 @@ Prisma 8 claims in this skill were checked against the
 [Prisma ORM 6 to 8 (MongoDB) guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/mongodb),
 written for `@prisma/orm-mongo` 8.0.0-rc.13, and the `prisma-8` skill in
 [prisma/orm](https://github.com/prisma/orm/tree/main/skills/prisma-8) at commit
-`75c1460515fa2f11971533f6a1dec5dab35d4123`. MongoDB support still changes between release
-candidates: **before acting on any Prisma 8 claim, check the installed version**
+`75c1460515fa2f11971533f6a1dec5dab35d4123`. The changed query results in `client-api-mapping` were
+measured with Prisma ORM 6.19.3 and `@prisma/orm-mongo` 8.0.1-ea.0 on the same data in MongoDB 8.
+MongoDB support still changes between releases: **before acting on any Prisma 8 claim, check the installed version**
 (`npm ls @prisma/orm-mongo`) and its synced `prisma-8` skill.
 
 Prisma 8 on MongoDB requires Node.js 22.18+ (24.11+ on the 24 line; 24 recommended),

@@ -4,7 +4,7 @@ description: Upgrade a PostgreSQL app from Prisma ORM 6 or 7 straight to Prisma 
 license: MIT
 metadata:
   author: prisma
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # Prisma Postgres Upgrade: Prisma ORM 6 or 7 to Prisma 8
@@ -28,9 +28,7 @@ is the source of truth for the steps.
 
 - Never route a PostgreSQL Prisma ORM 6 app through Prisma ORM 7 first. Prisma 8 reads a
   Prisma ORM 6 `schema.prisma` unchanged, so `prisma-upgrade-v7` is only for apps that stay on 7.
-- Never install `prisma@latest` or `@prisma/orm-postgres@latest` when the app will deploy on
-  Prisma Compute: the latest pair does not work with the Composer version the Console's setup
-  installs, so the deploy fails.
+- Never install `prisma@latest` or `@prisma/orm-postgres@latest` when the app will deploy on Prisma Compute. `latest` moves with every release, and the Composer version that the Console's setup installs accepts one exact version of `@prisma/orm-postgres`.
 
 ## When to Apply
 
@@ -46,17 +44,25 @@ a project already on Prisma 8 (use the synced `prisma-8` skill), or a new projec
 
 ## Versions
 
-Install exact versions with `--save-exact`. For an app headed to Compute, use the versions the
-Console's setup uses: today `prisma` `8.0.0-rc.27` (dev dependency) and `@prisma/orm-postgres`
-`8.0.0-rc.20`. If the Console's message or an existing setup pull request names other versions,
-use those. Use Node.js 24.11 or newer if the app will run under `prisma dev`.
+This skill is written for `prisma` and `@prisma/orm-postgres` 8.0.1, which work with Composer 0.47.0, the version the Console's setup installs. If the Console's message or an existing setup pull request names other versions, use those, and where the synced `prisma-8` skill differs from this one, it wins.
+
+```bash
+npm uninstall prisma
+npm install --save-dev --save-exact prisma@8.0.1
+npm install --save-exact @prisma/orm-postgres@8.0.1 @prisma/orm-framework@8.0.1 @prisma/orm-family-sql@8.0.1 @prisma/orm-target-postgres@8.0.1 @prisma/orm-toolchain@8.0.1
+npm install pg@^8.22.0 @types/pg@^8.20.0 temporal-polyfill dotenv
+```
+
+Every `@prisma/orm-*` package has the same version: `@prisma/orm-postgres` needs the other four, `pg` and `temporal-polyfill` as peers. `dotenv` is for `prisma.config.ts` and the client, because neither the Prisma 8 CLI nor its client loads `.env` itself.
+
+The app needs PostgreSQL 15 or newer, TypeScript 5.9 or newer with `strict`, and Node.js 22.18 or newer on the 22 line, 24.11 or newer on the 24 line, or 26 or newer.
 
 ## The path
 
 | Step | What happens | Where the detail is |
 |------|--------------|---------------------|
 | 0 | Run the repo's own checks and record the results | `verify-upgrade-checklist` |
-| 1 | Remove `prisma`, install the versions above, remove `prisma generate` from scripts | this file |
+| 1 | Replace `prisma` and install the packages above, remove `prisma generate` from scripts | this file |
 | 2 | Write the Prisma 8 `prisma.config.ts`, then `npx prisma skills sync` | `adopt-schema-and-migrations` |
 | 3 | `contract emit`, `db sign`, baseline migration, retire `prisma/migrations` | `adopt-schema-and-migrations` |
 | 4 | Create the Prisma 8 client and rewrite every query | `client-api-mapping` |
@@ -64,7 +70,7 @@ use those. Use Node.js 24.11 or newer if the app will run under `prisma dev`.
 | 6 | Run the same checks again and start the app | `verify-upgrade-checklist` |
 
 In step 1, also remove `prisma generate` from `build`, `postinstall` and any other script: the
-Prisma 8 CLI has no `generate` and fails with `CLI.UNKNOWN_COMMAND`. Step 1 removes the only
+Prisma 8 CLI has no `generate` and fails with `CLI.V7_COMMAND`. Step 1 removes the only
 command that generated the old client. It keeps working locally, but a fresh install (CI, a new
 clone) has none, so finish step 4 before pushing to a branch CI builds.
 
@@ -86,11 +92,12 @@ When the upgrade is done and the checks pass, deploy with the `prisma-compute` s
 (`references/deploy-existing-app.md`). Compute runs only Prisma 8, so the upgrade has to be
 finished first.
 
+To deploy with Composer, an app on 8.0.1 needs `@prisma/composer` and `@prisma/composer-prisma-cloud` 0.47.0. The Composer route in `deploy-existing-app.md` is written for 0.34.0, so follow the [Compute guide](https://www.prisma.io/docs/guides/compute/deploy-existing-app) for that part. The route without Composer is not affected.
+
 ## What the user does
 
 The agent cannot do these; stop and ask:
 
-- Decide what to do about a database time zone other than UTC (see `client-api-mapping`).
 - Sign every other existing database (staging, production) with `npx prisma db sign`. The agent
   has only the local one.
 - Review the change before it ships, especially when the repository has no tests.
@@ -100,15 +107,14 @@ The agent cannot do these; stop and ask:
 | Reference | What it covers |
 |-----------|----------------|
 | `references/adopt-schema-and-migrations.md` | The first `prisma.config.ts`, keeping `schema.prisma` as the contract, CommonJS `tsconfig`, the baseline, retiring the old migration setup |
-| `references/client-api-mapping.md` | The Prisma 8 client, Prisma ORM 6/7 calls to Prisma 8, and the differences that break rewrites |
+| `references/client-api-mapping.md` | The Prisma 8 client, Prisma ORM 6/7 calls to Prisma 8, and the queries that compile and behave differently |
 | `references/verify-upgrade-checklist.md` | Proving the upgrade with the repo's own checks |
 
 ## Verified against
 
-A Prisma ORM 6.19 app (Express 4, EJS, `tsc`, CommonJS) on PostgreSQL 18, with `prisma`
-8.0.0-rc.27 and `@prisma/orm-postgres` 8.0.0-rc.20. Two agents with no context and only these
-skills upgraded it: pages and API output were identical before and after against the same
-database, and `prisma db verify` passed.
+- The whole path, on `prisma` and `@prisma/orm-postgres` 8.0.1: a small Prisma ORM 6.19 app (Express 4, EJS, `tsc`, CommonJS) on Node.js 24 and PostgreSQL 18, by the author of this text. Type check, build and `prisma db verify` passed, and every route gave the same status and data before and after, apart from the order of the keys and the `@db.Date` form named in `client-api-mapping`.
+- The same path by an agent without context, which got this skill and the request "Upgrade this app from Prisma ORM 7 to Prisma 8": a small Express app on Prisma ORM 7.10.1 (one server file with eight routes) and PostgreSQL 18. Type check, build and `prisma db verify` passed, and 22 requests to the old and the new app gave the same status and data, apart from the order of the keys.
+- The differences in `client-api-mapping`: measured with Prisma ORM 7.10.1 and `@prisma/orm-postgres` 8.0.1 on the same data in PostgreSQL 18.
 
 ## Hand-off rule
 

@@ -4,7 +4,7 @@ description: Deploy and operate apps on Prisma Compute with the Prisma 8 CLI. Us
 license: MIT
 metadata:
   author: prisma
-  version: "3.1.1"
+  version: "3.1.2"
 ---
 
 # Prisma Compute
