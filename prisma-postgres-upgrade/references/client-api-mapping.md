@@ -18,6 +18,7 @@ One client for the app and the seed script, reading the same `DATABASE_URL` as b
 
 ```typescript
 // src/db.ts
+import "dotenv/config";
 import postgres from "@prisma/orm-postgres/runtime";
 import { contractFromJson } from "@prisma/orm-postgres/static";
 import type { Contract } from "./prisma/contract.js";
@@ -25,6 +26,8 @@ import contractJson from "./prisma/contract.json";
 
 export const db = postgres({ contract: contractFromJson<Contract>(contractJson), url: process.env["DATABASE_URL"]! });
 ```
+
+Keep the `dotenv/config` import unless the app already loads `.env` before this file: the Prisma ORM 6 client loaded `.env` itself, and the Prisma 8 client does not.
 
 In a CommonJS `.ts` file, import the JSON without the `with { type: "json" }` attribute the
 `prisma-8` skill shows: the attribute fails there with TS2856 and is only valid in `.mts` files.
@@ -42,6 +45,7 @@ Queries start at `db.orm.public.<Model>`. For anything not listed here, follow t
 | `orderBy: { votes: { _count: "desc" } }` | `.orderBy((p) => p.votes.count().desc())` |
 | `findUnique({ where: { id } })` | `.first({ id })` |
 | `findUnique` on an `@unique` or `@@unique` field | `.where({...}).first()` |
+| `findUniqueOrThrow`, `findFirstOrThrow` | `.where({...}).firstOrThrow()`, which throws `RUNTIME.NO_ROWS`, not `P2025` |
 | `take: n`, `skip: n` | `.limit(n)`, `.offset(n)`, always after an `.orderBy(...)` (see below) |
 | `cursor: { id }, skip: 1, take: n` | `.orderBy((m) => m.id.asc()).cursor({ id }).limit(n)`, without the `skip`: `cursor` leaves its own row out. An old query without `skip: 1` returned that row too |
 | `update({ where, data })` | `.where({...}).updateFirst({...})`: `null` when no row matches, no error (see below) |
@@ -64,12 +68,13 @@ What has no Prisma 8 form yet, such as `increment` in an update, is listed in
 - **Enums are under `db.nativeEnums`**, not `db.enums`. The values are the same strings.
 - **Templates and other code `tsc` does not check still read the old shapes.** Search views
   (`.ejs`, `.hbs`, `.pug`) and plain `.js` files for `_count.`, enum imports, and date methods
-  such as `.toISOString()` on `@db.Date` and `@db.Time` fields, which now read as strings, and
+  such as `.toISOString()` on `@db.Date`, `@db.Time` and `@db.Timetz` fields, which now read as strings, and
   change them with the queries.
+- **A JSON response changes with a `@db.Date` field.** It holds `"2026-01-02"` where 6/7 sent `"2026-01-02T00:00:00.000Z"`. If clients read the old form, send `day === null ? null : new Date(day)`.
 
 ## Queries that compile and behave differently
 
-Measured on `@prisma/orm-postgres` 8.0.1. Go through both lists for every query you rewrite, and keep the old behavior unless the user wants the new one.
+This file is for `@prisma/orm-postgres` 8.0.1; with another version, the synced `prisma-8` skill wins. Go through both lists for every query you rewrite, and keep the old behavior unless the user wants the new one.
 
 ### No error, another result
 
@@ -92,20 +97,22 @@ Measured on `@prisma/orm-postgres` 8.0.1. Go through both lists for every query 
    });
    ```
 
-3. **Error codes.** No error has a `P2002`, `P2025` or other `P` code, so `error.code === "P2002"` compiles and never matches. Search for `P2`, also in `.js` files, and rewrite each check. A unique violation has `sqlState` `"23505"`; `P2025` from `update` or `delete` is the `null` above, and from `connect` it is the `code` `"ORM.RELATION_ROW_MISSING"`.
+3. **Error codes.** No error has a `P2002`, `P2025` or other `P` code, so `error.code === "P2002"` compiles and never matches. Search for `P2`, also in `.js` files, and rewrite each check. A unique violation has `sqlState` `"23505"`; `P2025` from `update` or `delete` is the `null` above, from `findUniqueOrThrow` and `findFirstOrThrow` it is the `code` `"RUNTIME.NO_ROWS"` of `firstOrThrow()`, and from `connect` the `code` `"ORM.RELATION_ROW_MISSING"`. `P2003`, a foreign key violation, is `sqlState` `"23503"`.
 
    ```typescript
    const isDuplicate = (error: unknown) =>
      error instanceof Error && "sqlState" in error && error.sqlState === "23505";
    ```
 
-4. **`Prisma.JsonNull`.** It stored the JSON value `null`. `null` in Prisma 8 stores a database `NULL`, which is what most apps want, but `isNull()` finds only the `NULL`, not the JSON `null` in rows 6/7 wrote. Where the app tells the two apart, keep writing the JSON value:
+4. **`Prisma.JsonNull`.** It stored the JSON value `null`. In an optional field, `null` in Prisma 8 stores a database `NULL`, which is what most apps want, but `isNull()` finds only the `NULL`, not the JSON `null` in rows 6/7 wrote. In a required field, `null` compiles and fails with `sqlState` `"23502"`. Where the field is required or the app tells the two apart, keep writing the JSON value:
 
    ```typescript
    await db.orm.public.User.where({ id }).updateFirst((u, { fns }) => ({
      meta: fns.raw`'null'::jsonb`.returns("pg/jsonb@1"),
    }));
    ```
+
+   `create` takes no callback: create the row with another value, such as `{}`, and run this update in the same transaction.
 
 5. **A `cursor` whose row was deleted.** 6/7 returned an empty page. Prisma 8 returns the rows after the cursor's values, which most apps want. If the app relies on the empty page, look the row up first.
 6. **Transaction time limit.** 6/7 ended an interactive transaction after 5 seconds. Prisma 8 has no limit. Pass the old `timeout`, or the old default: `db.transaction(async (tx) => { ... }, { timeout: 5000 })`. For every transaction, set `transactionOptions: { timeout: 5000 }` in `postgres({ ... })`.
@@ -120,22 +127,33 @@ Measured on `@prisma/orm-postgres` 8.0.1. Go through both lists for every query 
    last.reverse();
    ```
 
-2. **A fraction or `NaN` for an `Int` field, `take` or `skip`.** 6/7 cut a fraction to an integer, and read `NaN` for an optional `Int` field as `null`, in a filter and in an update. Prisma 8 fails. Check numbers from a request with `Number.isInteger(value)` before the query. To keep the cut, pass `Math.trunc(value)`; to clear the field, pass `null`.
-3. **An ISO string for a `DateTime` field, or a number or string for a `Decimal` field.** They take a `Date` and a `BigNumber`, and anything else throws `RUNTIME.ENCODE_FAILED`. TypeScript reports it only where the value is typed, not for a request body typed `any`. A `@db.Date` or `@db.Time` field takes a string, such as `"2026-09-14"`.
+2. **A fraction or `NaN` for an `Int` field, `take` or `skip`.** 6/7 cut a fraction to an integer, and read `NaN` for an optional `Int` field as `null`, in a filter and in an update. Prisma 8 fails. Check a number from a request with `Number.isInteger(value)` before the query. To clear the field, pass `null`. To keep the cut, cut only a value that is there, because `Math.trunc(null)` is 0: `value == null ? value : Math.trunc(value)`.
+3. **An ISO string for a `DateTime` field, or a number or string for a `Decimal` field.** They take a `Date` and a `BigNumber`, and anything else throws `RUNTIME.ENCODE_FAILED`. TypeScript reports it only where the value is typed, not for a request body typed `any`. A `@db.Date`, `@db.Time` or `@db.Timetz` field takes a string, such as `"2026-09-14"`. Convert only a value that is there, and pass `null` and `undefined` on: `new Date(null)` is 1 January 1970, without an error.
 
    ```typescript
    import { BigNumber } from "@prisma/orm-postgres/runtime";
 
-   await db.orm.public.User.create({ email, createdAt: new Date(body.createdAt), balance: new BigNumber(body.balance) });
+   await db.orm.public.User.create({
+     email,
+     createdAt: body.createdAt == null ? body.createdAt : new Date(body.createdAt),
+     balance: body.balance == null ? body.balance : new BigNumber(body.balance),
+   });
    ```
+
+4. **A filter value that is `undefined`.** 6/7 left that field out of the filter. Prisma 8 throws `ORM.ARGUMENT_INVALID`, and TypeScript reports it only where the type shows `undefined`. Stop before the query when a required value is missing. Put an optional filter in `.with(...)`:
+
+   ```typescript
+   const users = await db.orm.public.User
+     .with((q) => role !== undefined && q.where({ role }))
+     .orderBy((u) => u.id.asc())
+     .all();
+   ```
+
+   Never put a required value in `.with(...)` or spread it in, as in `{ ...(id && { id }) }`: when it is missing, the query reaches more rows, and nothing reports it. In the data of a write, `undefined` still leaves the field out. See [Optional filters](https://www.prisma.io/docs/orm/fundamentals/optional-filters).
 
 ### Check request bodies before a query
 
 On PostgreSQL, 8.0.1 does not yet refuse a value of the wrong type at run time. A number, boolean or object passed for a `String` field is stored as text, and `"1"` is accepted for an `Int`, where 6/7 threw. The types catch this only where the value is typed. Check each request body with the validator the app already uses before its values reach a query.
-
-### Versions before 8.0.1
-
-Follow the synced `prisma-8` skill where it differs from this file. Before 8.0.0-rc.29, `updateFirst` and `deleteFirst` are named `update` and `delete`, and a `Decimal` field takes text. Before 8.0.0-rc.22, a `DateTime` field reads as a string in UTC without an offset, so `.toISOString()` on it throws. Before 8.0.0-rc.21, the database fills `@default(now())`, in its own time zone: if `SHOW timezone` is not `UTC`, new rows store another time than before, so tell the user and let them decide. From these versions on, `DateTime` reads as a `Date` and the client writes the current time in UTC, as in 6/7.
 
 ## Bad
 

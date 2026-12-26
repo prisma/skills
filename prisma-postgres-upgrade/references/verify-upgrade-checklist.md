@@ -33,25 +33,25 @@ change. Checks the agent writes for itself prove only what the agent expected.
 
 1. **Baseline:** run the type check (`tsc --noEmit` or the repo's script), the build, and the
    test script, then start the app with its own start command and confirm it boots and connects.
-   On `@prisma/orm-postgres` before 8.0.0-rc.21, record `SHOW timezone` on the database.
 2. **After step 4:** same commands, against the same local database. No file imports
    `@prisma/client` or the generated client. Then look in the rewritten code for what compiles and
    behaves differently (`client-api-mapping.md` has the fix for each):
    - `.limit(` or `.offset(` without `.orderBy(`, also inside an `.include(` callback
    - `updateFirst(` or `deleteFirst(` whose result is not checked for `null`
-   - `"P2002"`, `"P2025"` or another `P` code, also in `.js` files and error middleware
-   - `.limit(` with a value that can be negative, a fraction or `NaN`
-   - `null` where the old code wrote `Prisma.JsonNull`, and `.sum(` on a `BigInt` field
+   - `P2002`, `P2025` or another `P` code, also in `.js` files and error middleware
+   - `.limit(` or `.offset(` with a value that can be negative, a fraction or `NaN`
+   - a filter value that can be `undefined`, above all one typed `any`, such as from `req.query`
+   - `null` where the old code wrote `Prisma.JsonNull`, above all in a required field, and `.sum(` on a `BigInt` field
    - `.cursor(` followed by an `.offset(1)` left over from `skip: 1`
-   - `db.transaction(` without a `timeout`
-   - values from a request body that reach a query unchecked, dates and decimals above all
+   - `db.transaction(` without a `timeout`, unless the client sets `transactionOptions`
+   - values from a request body that reach a query unchecked, dates and decimals above all,
+     and `new Date(`, `new BigNumber(` or `Math.trunc(` around a value that can be `null` or missing
 3. **After step 5:** a fresh install, then the same commands as the baseline, plus
    `npx prisma db verify` against the signed database. Start the app with its own start command
    again.
 4. **Report:** each command, before and after, pass or fail. List what was not verified,
    including any behavior the tests do not cover, and each place where you did not keep the old
-   behavior. On `@prisma/orm-postgres` before 8.0.0-rc.21, if the database's time zone is not UTC,
-   say so first: new rows store a different time than before.
+   behavior.
 
 ## Bad
 

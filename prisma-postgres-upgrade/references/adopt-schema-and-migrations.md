@@ -16,19 +16,24 @@ tables.
 ## The first `prisma.config.ts` (step 2)
 
 ```typescript
-import "dotenv/config"; // only if the app already uses dotenv
-import { defineConfig as orm, prisma7Schema } from "@prisma/orm-postgres/config";
+import "dotenv/config";
+import { defineConfig as orm, postgres17, postgresDriver, prisma7Schema } from "@prisma/orm-postgres/config";
 import { definePrismaConfig } from "prisma/config";
 
 export default definePrismaConfig({
   orm: orm({
-    contract: prisma7Schema("prisma/schema.prisma"), // the same file, Prisma ORM 6 or 7
+    // the same file, Prisma ORM 6 or 7
+    contract: prisma7Schema("prisma/schema.prisma", {
+      requiredCapabilities: [...postgres17, ...postgresDriver],
+    }),
     output: "src/prisma",
     db: { connection: process.env["DATABASE_URL"]! },
   }),
   skills: { agents: ["claude"] }, // only the agents the repository uses
 });
 ```
+
+`requiredCapabilities` is required. Use the list of the oldest PostgreSQL major version the app runs on, in any environment: `postgres15`, `postgres16`, `postgres17` or `postgres18`. Check with `SHOW server_version`, and ask the user about databases you can't reach. Prisma Postgres runs 17.
 
 Then run `npx prisma skills sync`. Deploying on Compute later adds a `composer` section to the same
 config; that belongs to the `prisma-compute` skill, not to this upgrade.
