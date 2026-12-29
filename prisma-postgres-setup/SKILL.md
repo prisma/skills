@@ -4,7 +4,7 @@ description: Obtain or reuse a Prisma Postgres database and connect an applicati
 license: MIT
 metadata:
   author: prisma
-  version: "2.6.1"
+  version: "2.6.2"
 ---
 
 # Prisma Postgres setup
