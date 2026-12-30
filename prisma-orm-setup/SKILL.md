@@ -4,7 +4,7 @@ description: Set up Prisma ORM in an application, connect its database, or troub
 license: MIT
 metadata:
   author: prisma
-  version: "1.1.1"
+  version: "1.1.2"
 ---
 
 # Prisma ORM setup
@@ -91,7 +91,7 @@ Use this only when the application has no database it can reach. Confirm that fi
 
 If it names a database the user set up, such as a hosted server or a local one they run, repair that connection instead of offering a new database. When there is no database, tell the user and offer these PostgreSQL options, in this order, and ask before creating anything:
 
-1. `npx create-db@latest`: a temporary Prisma Postgres database with no account and nothing to install. It prints a direct connection string for migrations, a pooled one for the running app, and a claim URL. The database is deleted after 72 hours unless claimed with a free Prisma account; the output gives the exact UTC deletion time. The create-db section of [provisioning](../prisma-postgres-setup/references/provisioning.md) has the details.
+1. `npx create-db@latest --json`: a temporary Prisma Postgres database with no account and nothing to install. At the end of the task, follow `finalStep` in its output, including any question for the user. It returns a direct connection string for migrations, a pooled one for the running app, and a claim URL. The database is deleted after 72 hours unless claimed with a free Prisma account; the output gives the exact UTC deletion time. The create-db section of [provisioning](../prisma-postgres-setup/references/provisioning.md) has the details.
 2. A local PostgreSQL. **Prisma 8:** PostgreSQL in Docker, as in [A database on your machine](https://www.prisma.io/docs/prisma-orm/local-database). In Prisma 8, `npx prisma dev` runs a Prisma Composer app, so do not offer it as a database. **Prisma 6 and 7:** `npx prisma dev` starts a local Prisma Postgres (on Prisma 6, only releases whose `prisma --help` lists `dev`). With a Prisma 7 driver adapter, use the TCP `postgres://` URL it prints.
 3. The user's own PostgreSQL server or hosting provider: set `DATABASE_URL` to its connection string.
 

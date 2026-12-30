@@ -31,6 +31,14 @@ For server-to-server API access, use a workspace service token from the user's s
 
 Use `create-db` when the user needs a working database now and has no connection or Prisma account. The database is deleted automatically at the UTC deletion time printed in the output unless it is claimed, and `--ttl` can only make that time sooner. Claim it through the returned claim URL **before that time** to keep it; claiming requires a Prisma account. See the [documented lifecycle](https://www.prisma.io/docs/postgres/npx-create-db#claiming-your-database).
 
+Run it once and capture the output privately, because it holds the password:
+
+```bash
+npx create-db@latest --json
+```
+
+Save the connection strings where the app reads them, and show the user `userMessage`. When your task is done, follow `finalStep`. If it has a question for the user, ask it in your final reply and do what it says on a yes. Older versions have no `finalStep`: then give the user the claim URL and the exact UTC deletion time.
+
 Inspect the current commands when selecting a region or a non-default lifetime:
 
 ```bash
