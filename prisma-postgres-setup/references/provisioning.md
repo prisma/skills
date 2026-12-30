@@ -39,6 +39,8 @@ npx create-db@latest --json
 
 Save the connection strings where the app reads them, and show the user `userMessage`. When your task is done, follow `finalStep`. If it has a question for the user, ask it in your final reply and do what it says on a yes. Older versions have no `finalStep`: then give the user the claim URL and the exact UTC deletion time.
 
+The command waits until the direct connection string answers, for 30 seconds at most. `ready` covers `connectionString` and `pooledReady` covers `pooledConnectionString`. If one is `false`, the database exists: retry that connection string for up to 30 seconds, and don't create another database. While only `pooledReady` is `false`, you can use the direct one.
+
 Inspect the current commands when selecting a region or a non-default lifetime:
 
 ```bash
