@@ -32,7 +32,7 @@ The ingress gives a request 60 seconds to start responding. If nothing comes bac
 
 - Respond within 60 seconds. For webhooks, return `200` or `202` before processing.
 - Keep in-request timeouts (fetch timeouts, `AbortSignal.timeout`) under 60 seconds so your own error handling runs first.
-- Continue longer work after the response with `waitUntil`, or persist a job and process it in steps from a separate trigger. Compute does not run scheduled jobs; the trigger is an external scheduler or the Composer `cron` module.
+- Continue longer work after the response with `waitUntil`, or persist a job and process it in steps from a separate trigger. Compute has no built-in cron scheduler. To schedule jobs today, use Composer's `cron` building block or an external scheduler that calls your service. Native cron is planned for early 2027.
 - The deadline covers only the first bytes. The docs say a response that has started is not cut off; the `prisma-composer-core-concepts` skill warns that the ingress buffers streamed responses. Send the first bytes early and test a streaming route in a preview environment before relying on it.
 
 ## Sleep and Keep-Awake
