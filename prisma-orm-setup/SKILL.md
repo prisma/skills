@@ -4,7 +4,7 @@ description: Set up Prisma ORM in an application, connect its database, or troub
 license: MIT
 metadata:
   author: prisma
-  version: "1.1.0"
+  version: "1.1.1"
 ---
 
 # Prisma ORM setup
@@ -91,10 +91,10 @@ Use this only when the application has no database it can reach. Confirm that fi
 
 If it names a database the user set up, such as a hosted server or a local one they run, repair that connection instead of offering a new database. When there is no database, tell the user and offer these PostgreSQL options, in this order, and ask before creating anything:
 
-1. `npx create-db@latest`: a temporary Prisma Postgres database with no account and nothing to install. It prints a connection string and a claim URL. The database is deleted after 72 hours unless claimed with a free Prisma account; the output gives the exact deletion time. The create-db section of [provisioning](../prisma-postgres-setup/references/provisioning.md) has the details.
+1. `npx create-db@latest`: a temporary Prisma Postgres database with no account and nothing to install. It prints a direct connection string for migrations, a pooled one for the running app, and a claim URL. The database is deleted after 72 hours unless claimed with a free Prisma account; the output gives the exact UTC deletion time. The create-db section of [provisioning](../prisma-postgres-setup/references/provisioning.md) has the details.
 2. A local PostgreSQL. **Prisma 8:** PostgreSQL in Docker, as in [A database on your machine](https://www.prisma.io/docs/prisma-orm/local-database). In Prisma 8, `npx prisma dev` runs a Prisma Composer app, so do not offer it as a database. **Prisma 6 and 7:** `npx prisma dev` starts a local Prisma Postgres (on Prisma 6, only releases whose `prisma --help` lists `dev`). With a Prisma 7 driver adapter, use the TCP `postgres://` URL it prints.
 3. The user's own PostgreSQL server or hosting provider: set `DATABASE_URL` to its connection string.
 
 A user who already has a Prisma account can also get a persistent database through `prisma-postgres-setup`. For a provider other than PostgreSQL, ask the user for a database of that provider.
 
-Write the connection string and claim URL only where the user asks, for example `.env`, kept out of Git. Never put them in source code, commits, or logs. The user needs the claim URL to keep a `create-db` database, so give it to them with the deletion time.
+Write the connection strings and claim URL only where the user asks, for example `.env`, kept out of Git. Never put them in source code, commits, or logs. The user needs the claim URL to keep a `create-db` database, so give it to them with the deletion time.
